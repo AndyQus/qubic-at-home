@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kvGet, now } from './db.js';
@@ -14,7 +14,18 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/worldmap.js': ['worldmap.js', 'text/javascript; charset=utf-8'],
+  '/guide.js': ['guide.js', 'text/javascript; charset=utf-8'],
 };
+// Bilder der Anleitung (Tab „Anleitung“): beim Start einmal eingelesen, nur public/guide/<de|en>/<name>.png|gif.
+const IMAGE_TYPES = { png: 'image/png', gif: 'image/gif' };
+for (const lang of ['de', 'en']) {
+  let names = [];
+  try { names = readdirSync(join(PUBLIC, 'guide', lang)); } catch { /* Ordner fehlt: keine Bilder */ }
+  for (const name of names) {
+    const m = /^[a-z0-9-]+\.(png|gif)$/.exec(name);
+    if (m) STATIC[`/guide/${lang}/${name}`] = [`guide/${lang}/${name}`, IMAGE_TYPES[m[1]]];
+  }
+}
 const MAX_BODY = 10_000;
 
 // Sehr einfache Begrenzung: höchstens 30 schreibende Anfragen pro Minute und IP.
@@ -184,7 +195,9 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
         if (asset) {
           const file = join(PUBLIC, asset[0]);
           if (existsSync(file)) {
-            res.writeHead(200, { 'content-type': asset[1], 'x-content-type-options': 'nosniff' });
+            // Bilder einen Tag zwischenspeichern; die Seite selbst nicht, damit Änderungen sofort ankommen
+            const cache = asset[1].startsWith('image/') ? 'public, max-age=86400' : 'no-cache';
+            res.writeHead(200, { 'content-type': asset[1], 'x-content-type-options': 'nosniff', 'cache-control': cache });
             return res.end(readFileSync(file));
           }
         }

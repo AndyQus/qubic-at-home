@@ -120,7 +120,7 @@ Signierte Anfragen tragen die Kopfzeilen `x-device-id`, `x-timestamp` und `x-sig
 - Seeds werden erkannt und abgelehnt, nie gespeichert.
 - Nur vom Pool bestätigte Arbeit zählt; die App kann nichts selbst melden.
 - Weltkarte nur pro Land und nur zusammengefasst; keine Städte, keine Koordinaten.
-- Die Webseite liefert nur eine feste Liste von Dateien aus (`/`, `/index.html`, `/worldmap.js`), keine beliebigen Pfade aus `public/`.
+- Die Webseite liefert nur eine feste Liste von Dateien aus (`/`, `/index.html`, `/worldmap.js`, `/guide.js`) und die Bilder der Anleitung (`/guide/<de|en>/<name>.png|gif`, beim Start einmal eingelesen, nur Kleinbuchstaben, Ziffern und Bindestrich im Namen), keine beliebigen Pfade aus `public/`.
 - Höchstens 30 schreibende Anfragen pro Minute und IP, Anfragen höchstens 10 KB.
 
 ## Tests

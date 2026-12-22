@@ -160,6 +160,8 @@ Auf der Startseite steht unter *Aufgeteilt* die Verteilung und darunter je Miner
 
 Die gleiche Weltkarte steht auch auf der Webseite des Servers im Tab *Weltkarte*.
 
+Eine bebilderte Anleitung zum Herunterladen, Installieren und Einrichten (mit Bildern und kurzen Animationen) steht auf der Webseite des Servers im Tab *Anleitung*: <https://qubic-at-home.qubic.tools/#anleitung>.
+
 Auf der Webseite des Servers (Tab *Projekte* neben der *Rangliste*, auf Deutsch und Englisch) werden alle Projekte vorgestellt, für die du in der App rechnen kannst: Name, kurze Beschreibung, öffentliche Qubic-ID und Webseite. Dazu steht bei jedem Projekt, wie viele Geräte es in der App gewählt haben (*Angemeldete Geräte*) und wie viele davon gerade bestätigte Arbeit dafür liefern (*Rechnen gerade*, letzte 15 Minuten der aktuellen Epoche). Es sind nur Anzahlen, keine Namen. Steht bei einem Projekt „Adresse folgt“, ist es angekündigt, aber noch nicht in der App wählbar.
 
 Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request im Repository vor. Nach einer Prüfung wird es aufgenommen.

@@ -327,6 +327,22 @@ test('Statische Dateien: Startseite und Weltkarte, sonst nichts aus dem Ordner',
   assert.match(js, /window\.drawWorldMap = /);
   assert.equal((await fetch(base + '/../src/app.js')).status, 404);
   assert.equal((await fetch(base + '/README.md')).status, 404);
+  // Anleitung: Skript und Bilder je Sprache, sonst nichts aus dem Ordner
+  const guide = await fetch(base + '/guide.js');
+  assert.equal(guide.status, 200);
+  assert.match(await guide.text(), /window\.renderGuide = /);
+  for (const lang of ['de', 'en']) {
+    const img = await fetch(`${base}/guide/${lang}/3-who.png`);
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.match(img.headers.get('cache-control'), /max-age/);
+    const gif = await fetch(`${base}/guide/${lang}/setup.gif`);
+    assert.equal(gif.status, 200);
+    assert.equal(gif.headers.get('content-type'), 'image/gif');
+  }
+  assert.equal((await fetch(base + '/guide/')).status, 404);
+  assert.equal((await fetch(base + '/guide/fr/3-who.png')).status, 404);
+  assert.equal((await fetch(base + '/guide/de/../../src/app.js')).status, 404);
 });
 
 test('qli-Versionen: vergleichen, Release-Notes lesen, Pflicht erkennen, Prüftakt', () => {

@@ -324,6 +324,16 @@ Für den letzten Test eignet sich ein Container mit Ubuntu 24.04, systemd und SS
 - **Lösungen** (Erkennung wie bei den Neuronen): Welle von einem zufälligen Neuron, Leuchtflecken und Blitze (alle Bahnen, 22 % des Geflechts) nach Abstand verzögert (1,8 s durch das ganze Bild), gold (`--viz-sol`); abgelehnt lila und schwächer. Nur wenn eine Fläche sichtbar ist.
 - **Sparsam:** Raum, Geflecht und Kugeln liegen vorgezeichnet auf einer eigenen Ebene (gedimmt über `opacity`); je Bild nur Blitze und Leuchtflecken. Blitze werden je Farbe und einer von 3 Helligkeitsstufen in einem `Path2D` gesammelt (drei Striche je Gruppe statt je Blitz). Höchstens 260 Blitze gleichzeitig (`calm`: 120, halb so viele Anstöße, 8 Bilder/s); `live` 20 Bilder/s; `still` und `prefers-reduced-motion` nur das ruhende Bild. Ist nichts aktiv, wird die kleine Fläche nicht neu gezeichnet. Am teuersten sind die Leuchtflecken (gemessen: ohne sie rund 3 Prozentpunkte weniger), deshalb klein und auf Bahnen sparsam. Gemessen in der Browser-Vorschau (Chromium headless ohne Grafikbeschleunigung, 1280 × 900, Hauptthread, 5 Durchgänge im Wechsel, Rechner nebenbei ausgelastet): Gehirn *Lebhaft* bestenfalls 3,4 %, Median 4,7 % eines Kerns; Neuronen im selben Lauf 2,8 % / 3,4 %; *Sparsam* rund 2–3 %, *Standbild* 0,1 %. Mit Grafikbeschleunigung deutlich weniger.
 
+## Anleitung auf der Server-Webseite
+
+Der letzte Tab der Server-Webseite (`#anleitung`, auch `#guide`) erklärt Herunterladen, Installation, ersten Start und Bedienung für Laien.
+
+- Inhalt und Texte (Deutsch und Englisch): `server/public/guide.js`. Die Seite ruft `window.renderGuide(panel, lang)` erst auf, wenn der Tab geöffnet wird, und beim Sprachwechsel.
+- Download-Knöpfe: `guide.js` fragt im Browser `api.github.com/repos/AndyQus/qubic-at-home/releases/latest` ab (10 Minuten im `sessionStorage` zwischengespeichert) und verlinkt direkt `…setup.exe`, `.deb` und `.AppImage`. Gibt es kein öffentliches Release (z. B. solange das Repo privat ist), zeigen die Knöpfe auf die Release-Seite, mit dem Hinweis „Download bald verfügbar“.
+- Bilder und GIFs: `server/public/guide/<de|en>/`, erzeugt mit `tools/guide-media/capture.py` aus der App-Vorschau (`app/preview`). Das Skript blendet die Hinweisleiste der Vorschau aus und zeichnet in den GIFs einen sichtbaren Klickpunkt. Voraussetzungen: lokaler Server auf Port 8080, `node app/preview/serve.mjs`, Python mit Playwright, ffmpeg. Nach Änderungen an der Oberfläche neu erzeugen und das Server-Image neu veröffentlichen.
+- Die SmartScreen-Warnung ist eine schematische Darstellung in HTML/CSS, kein Bildschirmfoto.
+- Der Server liefert nur `/guide.js` und Bilder mit Namen `[a-z0-9-]+.png|gif` aus diesen beiden Ordnern aus (Liste beim Start eingelesen, Cache 1 Tag).
+
 ## Weltkarte
 
 App und Webseite des Servers zeichnen dieselbe Karte aus einer Datei: `app/ui/worldmap.js` und `server/public/worldmap.js` sind identisch. Beide werden von `tools/worldmap/build.mjs` erzeugt und nicht von Hand geändert. Die Datei enthält einen fertigen SVG-Pfad pro Land (ISO-3166-Code, Projektion „Natural Earth“, ohne Antarktis), Punkte für Kleinstaaten ohne eigene Fläche und die Zeichenfunktion `drawWorldMap` (Quelle: `tools/worldmap/render.js`).

@@ -160,6 +160,8 @@ On the home page *Split* shows the distribution and below it one line per miner:
 
 The same world map is also on the server's web page under the *World map* tab.
 
+An illustrated guide to downloading, installing and setting up (with pictures and short animations) is on the server's web page under the *Guide* tab: <https://qubic-at-home.qubic.tools/#guide>.
+
 On the server's web page (the *Projects* tab next to *Leaderboard*, in English and German) all projects you can compute for in the app are presented: name, short description, public Qubic ID and website. Each project also shows how many devices have chosen it in the app (*Registered devices*) and how many of those are currently delivering confirmed work (*Computing now*, last 15 minutes of the current epoch). Only counts, no names. If a project shows "Address to follow", it has been announced but is not yet selectable in the app.
 
 You know a project that deserves support? Propose it via pull request in the repository. After a review it will be added.

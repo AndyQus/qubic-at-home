@@ -13,5 +13,6 @@ First public version **0.0.1**.
 - **My computers.** Pair further PCs on your network with a one-time code, set up rented Ubuntu servers via SSH (service `qubic-at-home-agent`), control all of them via TLS with a pinned certificate and signed commands.
 - **Overview.** Live miner log, solutions and performance, epoch and price, leaderboard and teams, world map (countries only, opt-in), payouts with prices and CSV export, *Neurons* and *Brain* animations.
 - **Server** as Docker image `andyqus/qubic-at-home` at <https://qubic-at-home.qubic.tools> (built into the app as the default): signed project list and signed miner release, leaderboard, map, network and price data.
+- **Guide** on the server web page (*Guide* tab, `#guide`): download, installation on Windows and Linux, first start, usage, FAQ and uninstalling, with pictures and short animations. The download buttons show the latest version from GitHub.
 - Interface and documentation in English and German.
 - Beta version: a **Beta** badge next to the version number; *Settings › Info* and the server web page show a disclaimer with all data sources.

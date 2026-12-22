@@ -34,8 +34,8 @@
   a { color: #7FB2FF; }
   .pending { display: inline-block; color: #9FB3C8; border: 1px dashed #4A6285; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .muted { color: #9FB3C8; font-size: 12px; }
-  .tabs { display: flex; gap: 4px; margin: 28px 0 16px; border-bottom: 1px solid #243044; }
-  .tabs button { background: none; border: none; border-bottom: 2px solid transparent; color: #9FB3C8; padding: 10px 16px; margin-bottom: -1px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; margin: 28px 0 16px; border-bottom: 1px solid #243044; overflow-x: auto; scrollbar-width: thin; }
+  .tabs button { flex: none; background: none; border: none; border-bottom: 2px solid transparent; color: #9FB3C8; padding: 10px 16px; margin-bottom: -1px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; }
   .tabs button:hover { color: #E6EDF5; }
   .tabs button[aria-selected="true"] { color: #E6EDF5; border-bottom-color: #7FB2FF; }
   [role="tabpanel"] > p:first-child { margin-top: 0; }
@@ -52,6 +52,60 @@
   /* Haftungsausschluss unten auf der Seite, gelb wie Hinweise in der App */
   .disclaimer { margin-top: 32px; padding: 10px 14px; border: 1px solid #5A4520; border-radius: 10px; background: rgba(58, 42, 11, 0.45); color: #E9C27A; font-size: 12px; line-height: 1.5; }
   .disclaimer strong { color: #F5B544; }
+  /* Tab „Anleitung“ */
+  .g-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .g-toc button { display: inline-flex; align-items: center; gap: 8px; background: #161D29; border: 1px solid #243044; color: #E6EDF5; border-radius: 999px; padding: 5px 12px 5px 6px; cursor: pointer; font: inherit; font-size: 13px; }
+  .g-toc button:hover { border-color: #4A6285; }
+  .g-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: #1F2A3D; color: #3DDC97; font-size: 12px; font-weight: 700; }
+  .g-sec { padding-top: 12px; scroll-margin-top: 12px; }
+  .g-sec h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; margin: 28px 0 14px; padding-top: 20px; border-top: 1px solid #243044; }
+  .g-sec h2 .g-n { min-width: 28px; height: 28px; font-size: 14px; }
+  .g-sec h3 { font-size: 16px; margin: 0 0 8px; }
+  .g-sec p, .g-list li { line-height: 1.6; font-size: 15px; color: #C9D6E3; }
+  .g-sec b { color: #E6EDF5; }
+  .g-lead { font-size: 17px !important; color: #E6EDF5 !important; max-width: 70ch; }
+  .g-list { margin: 0 0 8px; padding-left: 20px; }
+  .g-list li { margin: 4px 0; }
+  .g-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; margin: 12px 0; }
+  .g-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
+  @media (max-width: 900px) { .g-row { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .g-steps > li { padding-left: 40px; } .g-sec pre { font-size: 12px; } }
+  .g-steps { list-style: none; counter-reset: gstep; padding: 0; margin: 8px 0 0; }
+  .g-steps > li { counter-increment: gstep; position: relative; padding: 4px 0 20px 48px; }
+  .g-steps > li::before { content: counter(gstep); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: #3DDC97; color: #0E131C; font-weight: 700; }
+  .g-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 38px; bottom: 6px; width: 2px; background: #243044; }
+  .g-fig { margin: 0 0 8px; }
+  .g-fig.g-small { max-width: 520px; }
+  .g-fig img { display: block; width: 100%; height: auto; border: 1px solid #243044; border-radius: 10px; background: #0E131C; }
+  .g-fig figcaption, .g-cap { font-size: 12px; color: #9FB3C8; margin-top: 6px; }
+  .g-note { background: #142033; border: 1px solid #2A3F5E; border-radius: 10px; padding: 10px 14px; font-size: 14px !important; }
+  .g-warn { background: rgba(58, 42, 11, 0.45); border: 1px solid #5A4520; color: #E9C27A !important; border-radius: 10px; padding: 10px 14px; }
+  .g-warn b { color: #F5B544; }
+  .small { font-size: 13px !important; }
+  .g-sec code, .g-sec kbd { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: #0E131C; border: 1px solid #243044; border-radius: 6px; padding: 1px 6px; color: #E6EDF5; }
+  .g-sec pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: #0E131C; border: 1px solid #243044; border-radius: 8px; padding: 10px 12px; color: #3DDC97; overflow-x: auto; margin: 8px 0; }
+  .g-dl-btns { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
+  .g-btn { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; max-width: 360px; padding: 14px 18px; border-radius: 12px; border: 1px solid #243044; background: #161D29; color: #E6EDF5; text-decoration: none; }
+  .g-btn:hover { border-color: #4A6285; }
+  .g-btn b { font-size: 16px; }
+  .g-btn span { font-size: 13px; color: #9FB3C8; }
+  .g-btn.g-primary { background: #3DDC97; border-color: #3DDC97; }
+  .g-btn.g-primary b, .g-btn.g-primary span { color: #0E131C; }
+  .g-btn.g-primary:hover { background: #5BE6A9; }
+  .g-faq { background: #161D29; border: 1px solid #243044; border-radius: 10px; padding: 0 14px; margin: 8px 0; }
+  .g-faq summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 15px; }
+  .g-faq[open] summary { border-bottom: 1px solid #243044; margin-bottom: 4px; }
+  /* Schematische SmartScreen-Warnung */
+  .g-ss-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; margin: 12px 0 0; }
+  .g-ss { position: relative; background: #0B5394; color: #fff; border-radius: 6px; padding: 18px 18px 14px; font-family: "Segoe UI", system-ui, sans-serif; }
+  .g-ss .g-ss-title { font-size: 19px; font-weight: 300; margin-bottom: 10px; }
+  .g-ss p { color: #fff !important; font-size: 13px !important; line-height: 1.45; margin: 0 0 10px; }
+  .g-ss .g-ss-meta { color: #DCE8F5 !important; }
+  .g-ss-link { text-decoration: underline; }
+  .g-ss-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .g-ss-btn { border: 2px solid #fff; padding: 5px 14px; font-size: 13px; }
+  .g-ss .g-hl { outline: 3px solid #3DDC97; outline-offset: 3px; border-radius: 3px; }
+  .g-ss-step { position: absolute; top: -10px; left: -10px; width: 26px; height: 26px; border-radius: 999px; background: #3DDC97; color: #0E131C; display: grid; place-items: center; font-weight: 700; font-family: Inter, system-ui, sans-serif; }
 </style>
 </head>
 <body>
@@ -75,6 +129,7 @@
     <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" data-tab="teams" data-i18n="teams"></button>
     <button type="button" role="tab" id="tab-projects" aria-controls="panel-projects" data-tab="projects" data-i18n="projects"></button>
     <button type="button" role="tab" id="tab-map" aria-controls="panel-map" data-tab="map" data-i18n="map"></button>
+    <button type="button" role="tab" id="tab-guide" aria-controls="panel-guide" data-tab="guide" data-i18n="guide"></button>
   </div>
   <section role="tabpanel" id="panel-leaderboard" aria-labelledby="tab-leaderboard">
   <table><thead><tr><th data-i18n="rank"></th><th data-i18n="name"></th><th data-i18n="team"></th><th data-i18n="solutions"></th></tr></thead><tbody id="rows"></tbody></table>
@@ -97,9 +152,11 @@
     <table><thead><tr><th data-i18n="country"></th><th class="num" data-i18n="participants"></th></tr></thead><tbody id="countries"></tbody></table>
   </div>
   </section>
+  <section role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" hidden></section>
   <footer class="disclaimer"><strong data-i18n="disc_label"></strong> <span data-i18n="disc_text"></span></footer>
 </main>
 <script src="/worldmap.js"></script>
+<script src="/guide.js"></script>
 <script>
 const TEXT = {
   de: { title: 'Qubic@home – Server', running: 'Server läuft.', epoch: 'Epoche', usd: 'Kurs (USD je QUBIC)', eur: 'Kurs (EUR je QUBIC)',
@@ -114,6 +171,7 @@ const TEXT = {
         submit_title: 'Projekt vorschlagen',
         submit_text: 'Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request vor: einen Eintrag in server/projekte.json mit Name, kurzer Beschreibung, Webseite und öffentlicher Qubic-ID. Nach der Prüfung wird die Liste neu signiert und erscheint hier und in der App.',
         submit_link: 'Zum Repository',
+        guide: 'Anleitung',
         map: 'Weltkarte', map_label: 'Weltkarte der Teilnehmer der letzten 24 Stunden nach Land', country: 'Land', participants: 'Teilnehmer',
         participant_one: 'Teilnehmer', participant_other: 'Teilnehmer', no_countries: 'Noch niemand auf der Karte',
         map_privacy: 'Nur mit Zustimmung und nur das Land: keine Städte, keine Standorte, keine Namen.',
@@ -131,6 +189,7 @@ const TEXT = {
         submit_title: 'Suggest a project',
         submit_text: 'Know a project that deserves support? Suggest it via pull request: an entry in server/projekte.json with name, short description, website and public Qubic ID. After review, the list is re-signed and appears here and in the app.',
         submit_link: 'Go to repository',
+        guide: 'Guide',
         map: 'World map', map_label: 'World map of participants in the last 24 hours by country', country: 'Country', participants: 'Participants',
         participant_one: 'participant', participant_other: 'participants', no_countries: 'Nobody on the map yet',
         map_privacy: 'Only with consent and only the country: no cities, no locations, no names.',
@@ -216,6 +275,7 @@ function render() {
     : `<tr><td colspan="3">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
   renderMap(map);
+  if (!$('panel-guide').hidden && window.renderGuide) window.renderGuide($('panel-guide'), lang);
   $('submit').innerHTML = ov?.submitUrl ? `<a href="${esc(ov.submitUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('submit_link'))}</a>` : '';
   $('epoch').textContent = net.epoch ?? '–';
   $('usd').textContent = fmtPrice(price.usd, 'USD');
@@ -233,8 +293,10 @@ async function load() {
   render();
 }
 
-// Tabs: Rangliste, Teams, Projekte, Weltkarte. Der gewählte Tab steht in der Adresse (#projekte), so lässt er sich verlinken.
-const TABS = { leaderboard: 'rangliste', teams: 'teams', projects: 'projekte', map: 'weltkarte' };
+// Tabs: Rangliste, Teams, Projekte, Weltkarte, Anleitung. Der gewählte Tab steht in der Adresse (#projekte), so lässt er sich verlinken.
+// Die Anleitung ist auch unter #guide erreichbar (für englische Links).
+const TABS = { leaderboard: 'rangliste', teams: 'teams', projects: 'projekte', map: 'weltkarte', guide: 'anleitung' };
+const HASH_ALIAS = { '#guide': 'guide' };
 function showTab(name, focus = false) {
   if (!(name in TABS)) name = 'leaderboard';
   for (const key of Object.keys(TABS)) {
@@ -245,9 +307,10 @@ function showTab(name, focus = false) {
     $(`panel-${key}`).hidden = !on;
     if (on && focus) tab.focus();
   }
+  if (name === 'guide' && window.renderGuide) window.renderGuide($('panel-guide'), lang);
   history.replaceState(null, '', name === 'leaderboard' ? location.pathname : `#${TABS[name]}`);
 }
-const tabFromHash = () => Object.keys(TABS).find((k) => `#${TABS[k]}` === location.hash) ?? 'leaderboard';
+const tabFromHash = () => HASH_ALIAS[location.hash] ?? Object.keys(TABS).find((k) => `#${TABS[k]}` === location.hash) ?? 'leaderboard';
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.addEventListener('click', () => showTab(b.dataset.tab));
   b.addEventListener('keydown', (e) => { // Pfeiltasten wechseln zwischen den Tabs

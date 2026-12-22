@@ -120,7 +120,7 @@ Signed requests carry the headers `x-device-id`, `x-timestamp`, and `x-signature
 - Seeds are detected and rejected, never stored.
 - Only pool-confirmed work counts; the app cannot self-report.
 - World map: country-level only, aggregated; no cities, no coordinates.
-- The web page serves only a fixed list of files (`/`, `/index.html`, `/worldmap.js`), no arbitrary paths from `public/`.
+- The web page serves only a fixed list of files (`/`, `/index.html`, `/worldmap.js`, `/guide.js`) and the guide images (`/guide/<de|en>/<name>.png|gif`, read once at startup, only lowercase letters, digits and hyphens in the name), no arbitrary paths from `public/`.
 - At most 30 write requests per minute per IP; requests at most 10 KB.
 
 ## Tests

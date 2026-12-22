@@ -80,6 +80,7 @@ Every document exists in English (default) and German (`.de.md`).
 | `companion/` | Placeholder for the planned companion app |
 | `docs/` | Documentation and screenshots |
 | `tools/worldmap/` | Generates the world map (`worldmap.js`) from Natural Earth data; only needed to update the map |
+| `tools/guide-media/` | Generates images and GIFs for the *Guide* tab of the server web page from the app preview (`python tools/guide-media/capture.py`, needs Playwright and ffmpeg); rerun after UI changes |
 
 ## Platforms
 

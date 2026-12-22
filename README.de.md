@@ -80,6 +80,7 @@ Jedes Dokument gibt es auf Englisch (Standard) und auf Deutsch (`.de.md`).
 | `companion/` | Platzhalter für die geplante Begleit-App |
 | `docs/` | Dokumentation und Bilder |
 | `tools/worldmap/` | Erzeugt die Weltkarte (`worldmap.js`) aus Natural-Earth-Daten; nur zum Aktualisieren der Karte nötig |
+| `tools/guide-media/` | Erzeugt Bilder und GIFs für den Tab *Anleitung* der Server-Webseite aus der App-Vorschau (`python tools/guide-media/capture.py`, braucht Playwright und ffmpeg); nach Änderungen an der Oberfläche neu ausführen |
 
 ## Plattformen
 
