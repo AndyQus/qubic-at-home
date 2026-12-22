@@ -1,0 +1,436 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb, kvSet } from '../src/db.js';
+import { projectSupport, mapPoints } from '../src/stats.js';
+import { createApp } from '../src/app.js';
+import { loadProjects, loadMinerManifest } from '../src/projects.js';
+import { demoAdapter } from '../src/pool/demo.js';
+import { pollWork, pollNetwork, pollPrice, pollFx, pollTask, pollMinerRelease } from '../src/pollers.js';
+import { compareVersions, notesFor, isMandatory, checkIntervalSeconds } from '../src/minerRelease.js';
+import { requestMessage } from '../src/crypto.js';
+import { looksLikeSeed, isQubicId } from '../src/validate.js';
+
+const ADDR_A = 'A'.repeat(60);
+const ADDR_PROJECT = 'C'.repeat(60);
+const SEED = 'a'.repeat(55);
+
+function newDevice() {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  return { privateKey, x: publicKey.export({ format: 'jwk' }).x, ts: Math.floor(Date.now() / 1000) - 100 };
+}
+
+let server, base, db, projectKey, cfg, getLoaded;
+
+before(async () => {
+  db = openDb(':memory:');
+  const dir = mkdtempSync(join(tmpdir(), 'ah-'));
+  projectKey = generateKeyPairSync('ed25519');
+  const projects = [
+    { id: 'qubic-at-home', name: 'Qubic@home', address: ADDR_PROJECT },
+    { id: 'entwickler', name: 'Entwickler', address: ADDR_PROJECT, developer: true },
+    { id: 'andyqus', name: 'andyqus', address: 'D'.repeat(60) },
+  ];
+  const payload = JSON.stringify(projects);
+  const signature = sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64');
+  const file = join(dir, 'projects.json');
+  writeFileSync(file, JSON.stringify({ payload, signature }));
+  const pub = projectKey.publicKey.export({ format: 'jwk' }).x;
+  cfg = { pollSeconds: 60, activeMinutes: 15, rpcUrl: 'http://rpc', priceUrl: 'http://price', ecbUrl: 'http://ecb' };
+  const loaded = loadProjects(file, pub);
+  assert.equal(loaded.ok, true, loaded.reason);
+  getLoaded = () => loaded;
+  server = createServer(createApp({ db, cfg, pool: demoAdapter(), getProjects: () => loaded }));
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+const call = async (method, path, body, dev) => {
+  const raw = body === undefined ? '' : JSON.stringify(body);
+  const headers = { 'content-type': 'application/json' };
+  if (dev) {
+    dev.ts += 1;
+    headers['x-device-id'] = dev.id;
+    headers['x-timestamp'] = String(dev.ts);
+    headers['x-signature'] = sign(null, Buffer.from(requestMessage(method, path, dev.ts, raw)), dev.privateKey).toString('base64');
+  }
+  const res = await fetch(base + path, { method, headers, body: method === 'GET' ? undefined : raw });
+  return { status: res.status, body: await res.json() };
+};
+
+test('Adressen und Seeds werden erkannt', () => {
+  assert.equal(isQubicId(ADDR_A), true);
+  assert.equal(isQubicId('abc'), false);
+  assert.equal(looksLikeSeed(SEED), true);
+  assert.equal(looksLikeSeed(ADDR_A), false);
+});
+
+test('Ein Seed wird bei der Anmeldung abgelehnt', async () => {
+  const dev = newDevice();
+  const r = await call('POST', '/v1/devices/register', { publicKey: dev.x, mode: 'self', address: SEED });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /Seed/);
+});
+
+test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät darf nicht ändern', async () => {
+  const a = newDevice();
+  const r1 = await call('POST', '/v1/devices/register', { publicKey: a.x, mode: 'self', address: ADDR_A });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.body.isOwner, true);
+  a.id = r1.body.deviceId;
+
+  const p = await call('PUT', '/v1/me', { name: 'Andy', team: 'Team Deutschland', showOnMap: true, country: 'DE' }, a);
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.team, 'Team Deutschland');
+  assert.equal(p.body.country, 'DE');
+  // Stadt oder Koordinaten werden nicht mehr angenommen, ohne Land gibt es keine Karte
+  const noCountry = await call('PUT', '/v1/me', { showOnMap: true, city: 'Köln', lat: 50.9, lon: 6.9 }, a);
+  assert.equal(noCountry.status, 400);
+
+  const b = newDevice();
+  const r2 = await call('POST', '/v1/devices/register', { publicKey: b.x, mode: 'self', address: ADDR_A });
+  assert.equal(r2.body.isOwner, false);
+  b.id = r2.body.deviceId;
+  const denied = await call('PUT', '/v1/me', { team: 'Fremdes Team' }, b);
+  assert.equal(denied.status, 403);
+
+  // Übertragungscode: altes Gerät erzeugt ihn, neues Gerät übernimmt
+  const code = await call('POST', '/v1/me/transfer-code', {}, a);
+  assert.match(code.body.code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  const claim = await call('POST', '/v1/me/claim', { code: code.body.code }, b);
+  assert.equal(claim.body.isOwner, true);
+  const nowDenied = await call('PUT', '/v1/me', { team: 'X Team' }, a);
+  assert.equal(nowDenied.status, 403);
+});
+
+test('Teams: vorhandene Teams werden aufgelistet, gleiche Namen in anderer Schreibweise zusammengeführt', async () => {
+  const join = async (addr, team) => {
+    const d = newDevice();
+    const r = await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'self', address: addr });
+    d.id = r.body.deviceId;
+    return call('PUT', '/v1/me', { team }, d);
+  };
+  const first = await join('E'.repeat(60), 'Rechenfreunde');
+  assert.equal(first.body.team, 'Rechenfreunde');
+  const second = await join('F'.repeat(60), 'rechenFREUNDE');
+  assert.equal(second.body.team, 'Rechenfreunde');
+
+  const t = await call('GET', '/v1/teams');
+  assert.equal(t.status, 200);
+  const row = t.body.teams.find((x) => x.name === 'Rechenfreunde');
+  assert.equal(row.members, 2);
+  assert.equal(typeof row.solutions, 'number');
+  assert.equal(t.body.teams.filter((x) => x.name.toLowerCase() === 'rechenfreunde').length, 1);
+  // keine persönlichen Daten in der Liste
+  assert.deepEqual(Object.keys(row).sort(), ['members', 'name', 'solutions']);
+});
+
+test('Wiederholte oder gefälschte Signaturen werden abgelehnt', async () => {
+  const d = newDevice();
+  const r = await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'project', projectId: 'qubic-at-home' });
+  d.id = r.body.deviceId;
+  assert.equal(r.body.payoutAddress, ADDR_PROJECT);
+  const ok = await call('GET', '/v1/me', undefined, d);
+  assert.equal(ok.status, 200);
+  d.ts -= 1; // gleicher Zeitstempel noch einmal
+  const replay = await call('GET', '/v1/me', undefined, d);
+  assert.equal(replay.status, 401);
+  const evil = newDevice();
+  evil.id = d.id; // fremder Schlüssel, gleiche Geräte-ID
+  const forged = await call('GET', '/v1/me', undefined, evil);
+  assert.equal(forged.status, 401);
+});
+
+test('Projekt-Modus nimmt die Adresse aus der signierten Liste', async () => {
+  const d = newDevice();
+  const r = await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'project', projectId: 'andyqus' });
+  assert.equal(r.body.payoutAddress, 'D'.repeat(60));
+  const bad = await call('POST', '/v1/devices/register', { publicKey: newDevice().x, mode: 'project', projectId: 'gibtsnicht' });
+  assert.equal(bad.status, 400);
+});
+
+test('Manipulierte Projektliste wird verworfen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ah-'));
+  const payload = JSON.stringify([{ id: 'x', name: 'x', address: ADDR_PROJECT }]);
+  const signature = sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64');
+  const forged = payload.replace(ADDR_PROJECT, 'E'.repeat(60)); // Angreifer tauscht die Adresse
+  writeFileSync(join(dir, 'p.json'), JSON.stringify({ payload: forged, signature }));
+  const r = loadProjects(join(dir, 'p.json'), projectKey.publicKey.export({ format: 'jwk' }).x);
+  assert.equal(r.ok, false);
+});
+
+test('Datenquellen werden gelesen; Rangliste und Karte zeigen nur bestätigte Arbeit', async () => {
+  const fakeFetch = async (url) => {
+    if (url.endsWith('/v1/latest-stats')) return new Response(JSON.stringify({ data: { epoch: 244, currentTick: 1, activeAddresses: 5, circulatingSupply: '1', epochTickQuality: 99.9, price: 2.5e-7 } }));
+    if (url.endsWith('/v1/price/latest')) return new Response(JSON.stringify({ price: 2.5e-7, at: Math.floor(Date.now() / 1000) - 10 }));
+    return new Response(`<Cube time='2026-12-18'><Cube currency='USD' rate='1.1000'/></Cube>`);
+  };
+  await pollNetwork(db, cfg, fakeFetch);
+  await pollPrice(db, cfg, fakeFetch);
+  await pollFx(db, cfg, fakeFetch);
+  const n = await pollWork(db, demoAdapter());
+  assert.ok(n > 0);
+
+  const price = await call('GET', '/v1/price');
+  assert.equal(price.body.usd, 2.5e-7);
+  assert.ok(Math.abs(price.body.eur - 2.5e-7 / 1.1) < 1e-15);
+
+  const lb = await call('GET', '/v1/leaderboard');
+  assert.equal(lb.body.demo, true);
+  assert.equal(lb.body.epoch, 244);
+  assert.ok(lb.body.rows.length >= 1);
+
+  const teams = await call('GET', '/v1/leaderboard?by=team');
+  assert.ok(teams.body.rows.every((r) => r.name));
+
+  const map = await call('GET', '/v1/map');
+  assert.ok(map.body.activeParticipants >= 1);
+  // nur Länder, keine Koordinaten
+  assert.equal(map.body.points, undefined);
+  for (const c of map.body.countries) { assert.match(c.country, /^[A-Z]{2}$/); assert.equal(c.lat, undefined); }
+});
+
+test('Miner-Verzeichnis: nur signiert und mit SHA-256', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ah-'));
+  const pub = projectKey.publicKey.export({ format: 'jwk' }).x;
+  const good = JSON.stringify({ version: '3.10.2', files: { 'linux-x64': { url: 'https://example.org/q.tar.gz', sha256: 'a'.repeat(64) } } });
+  writeFileSync(join(dir, 'm.json'), JSON.stringify({ payload: good, signature: sign(null, Buffer.from(good), projectKey.privateKey).toString('base64') }));
+  assert.equal(loadMinerManifest(join(dir, 'm.json'), pub).ok, true);
+  const noHash = JSON.stringify({ version: '1', files: { 'linux-x64': { url: 'https://example.org/q', sha256: 'x' } } });
+  writeFileSync(join(dir, 'n.json'), JSON.stringify({ payload: noHash, signature: sign(null, Buffer.from(noHash), projectKey.privateKey).toString('base64') }));
+  assert.equal(loadMinerManifest(join(dir, 'n.json'), pub).ok, false);
+});
+
+test('Aufgabe des Netzwerks wird erkannt und erklärt', async () => {
+  const fakeFetch = async (url) => {
+    if (url.endsWith('/v1/mining')) return new Response(JSON.stringify({ epoch: { epoch: 244 }, task: { source: 'live-feed', shift_limit: 60, shift_cap: 168, hash_verified: true, base_hour: 40991, base_at: 1797418800 }, colony: { solution_count: 1447364, delta_per_min: 585.9, threshold: 4350 }, prediction: { phase: 'prediction' } }));
+    return new Response(JSON.stringify({ call: { hour: 41053, call: 0, made_at: 1, running: { hour: 41052, call: 1, made_at: 0 }, upcoming: { hour: 41053, call: 0, made_at: 1 } } }));
+  };
+  const t = await pollTask(db, cfg, fakeFetch);
+  assert.equal(t.type, 'btc-direction');
+  assert.equal(t.colonyCall.running.direction, 'up');
+  assert.equal(t.colonyCall.next.direction, 'down');
+  assert.equal(t.colonyCall.next.startsAt, 1797418800 + (41053 - 40991) * 3600);
+  const r = await call('GET', '/v1/task');
+  assert.equal(r.body.known, true);
+  assert.match(r.body.title.de, /Bitcoin/);
+  assert.deepEqual(r.body.network, { solutions: 1447364, perMinute: 585.9 });
+  assert.deepEqual(r.body.highlights.map((h) => h.key), ['solutions', 'per_minute', 'threshold', 'live_hours']);
+  // Unbekannte künftige Aufgabe: kein Absturz, neutrale Beschreibung
+  const u = (await import('../src/tasks.js')).normalizeTask({ task: { source: 'neu' } }, null);
+  assert.equal(u.known, false);
+});
+
+test('Einrichtung: Miner-Version und Prüfsummen kommen automatisch von GitHub', async () => {
+  const { latestMiner, signPayload, minerPayload, looksLikeSeed, isQubicId } = await import('../scripts/setup.js');
+  const sha = 'a'.repeat(64);
+  const fakeFetch = async () => new Response(JSON.stringify({
+    tag_name: 'v3.14.1.0',
+    assets: [
+      { name: 'qli-Client-3.14.1.0-Windows-x64.zip', browser_download_url: 'https://github.com/x/w.zip', digest: `sha256:${sha}` },
+      { name: 'qli-Client-3.14.1.0-Windows-x64.zip.sha256', browser_download_url: 'https://github.com/x/w.sha', digest: `sha256:${'b'.repeat(64)}` },
+      { name: 'qli-Client-3.14.1.0-Linux-x64.tar.gz', browser_download_url: 'https://github.com/x/l.tgz', digest: `sha256:${sha}` },
+    ],
+  }));
+  const m = await latestMiner(fakeFetch);
+  assert.equal(m.version, '3.14.1.0');
+  assert.equal(m.files['windows-x64'].url, 'https://github.com/x/w.zip');
+  assert.equal(m.files['linux-x64'].sha256, sha);
+  assert.equal(m.mandatory, false);
+  // Signiertes Ergebnis wird vom Server akzeptiert
+  const { generateKeyPairSync } = await import('node:crypto');
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const f = join(mkdtempSync(join(tmpdir(), 'ah-')), 'miner.json');
+  writeFileSync(f, JSON.stringify(signPayload(minerPayload(m), privateKey.export({ format: 'jwk' }))));
+  const { loadMinerManifest } = await import('../src/projects.js');
+  const loaded = loadMinerManifest(f, publicKey.export({ format: 'jwk' }).x);
+  assert.equal(loaded.manifest?.version ?? loaded.version ?? loaded.value?.version, '3.14.1.0');
+  assert.equal(looksLikeSeed('a'.repeat(55)), true);
+  assert.equal(isQubicId('A'.repeat(60)), true);
+});
+
+test('Es gibt nur noch zwei Modi: für mich oder für ein Projekt', async () => {
+  const d = newDevice();
+  const r = await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'aigarth' });
+  assert.equal(r.status, 400);
+});
+
+test('Projekt-Übersicht: ohne Entwickler, nur Name, Beschreibung, Qubic-ID und Webseite', async () => {
+  const r = await call('GET', '/v1/projects/overview');
+  assert.deepEqual(r.body.projects.map((p) => p.id), ['qubic-at-home', 'andyqus']);
+  const a = r.body.projects[0];
+  assert.equal(a.address, ADDR_PROJECT);
+  for (const k of ['balance', 'explorerUrl']) assert.ok(!(k in a), k);
+  assert.ok(!('price' in r.body));
+});
+
+test('Unterstützer je Projekt: angemeldete Geräte und die, die gerade rechnen', async () => {
+  const own = openDb(':memory:');
+  kvSet(own, 'network', { epoch: 200 });
+  const t = Math.floor(Date.now() / 1000);
+  const dev = (id, mode, project) => {
+    own.prepare('INSERT INTO participants (key, owner_device, created_at) VALUES (?, ?, ?)').run(id, id, t);
+    own.prepare(`INSERT INTO devices (device_id, public_key, alias, mode, address, project_id, participant, created_at)
+      VALUES (?, 'x', ?, ?, ?, ?, ?, ?)`).run(id, `ah${id}`, mode, ADDR_PROJECT, project, id, t);
+  };
+  dev('d1', 'project', 'qubic-at-home');
+  dev('d2', 'project', 'qubic-at-home');
+  dev('d3', 'project', 'andyqus');
+  dev('d4', 'self', null);
+  const work = own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) VALUES (?, ?, 1, ?)');
+  work.run(200, 'ahd1', t);            // rechnet gerade
+  work.run(199, 'ahd2', t);            // alte Epoche: zählt nicht als aktiv
+  work.run(200, 'ahd3', t - 3600);     // zu lange her
+  work.run(200, 'ahd4', t);            // eigener Modus: kein Projekt
+  assert.deepEqual(projectSupport(own, 15), { 'qubic-at-home': { devices: 2, active: 1 }, andyqus: { devices: 1, active: 0 } });
+  const s = createServer(createApp({ db: own, cfg, pool: demoAdapter(), getProjects: getLoaded }));
+  await new Promise((r) => s.listen(0, r));
+  const res = await fetch(`http://127.0.0.1:${s.address().port}/v1/projects/overview`).then((x) => x.json());
+  s.close();
+  assert.deepEqual(res.projects.find((p) => p.id === 'qubic-at-home').supporters, { devices: 2, active: 1 });
+});
+
+test('Projekt ohne Adresse erscheint nur in der Übersicht, mit "Adresse folgt"', async () => {
+  const app = createApp({ db, cfg, pool: demoAdapter(), getProjects: getLoaded, getPending: () => [{ id: 'core-dev', name: 'Core', website: 'javascript:alert(1)' }] });
+  const s = createServer(app);
+  await new Promise((r) => s.listen(0, r));
+  const res = await fetch(`http://127.0.0.1:${s.address().port}/v1/projects/overview`).then((x) => x.json());
+  s.close();
+  const p = res.projects.find((x) => x.id === 'core-dev');
+  assert.equal(p.pending, true);
+  assert.equal(p.address, null);
+  assert.equal(p.website, null); // nur https-Links
+  const signedList = await call('GET', '/v1/projects');
+  assert.ok(!signedList.body.projects.some((x) => x.id === 'core-dev'));
+});
+
+test('Statische Dateien: Startseite und Weltkarte, sonst nichts aus dem Ordner', async () => {
+  const page = await fetch(base + '/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(await page.text(), /src="\/worldmap\.js"/);
+  const map = await fetch(base + '/worldmap.js');
+  assert.equal(map.status, 200);
+  assert.match(map.headers.get('content-type'), /text\/javascript/);
+  const js = await map.text();
+  assert.match(js, /window\.WORLDMAP = /);
+  assert.match(js, /\["DE","M/);
+  assert.match(js, /window\.drawWorldMap = /);
+  assert.equal((await fetch(base + '/../src/app.js')).status, 404);
+  assert.equal((await fetch(base + '/README.md')).status, 404);
+});
+
+test('qli-Versionen: vergleichen, Release-Notes lesen, Pflicht erkennen, Prüftakt', () => {
+  assert.equal(compareVersions('3.14.1.0', '3.14.1'), 0);
+  assert.ok(compareVersions('v3.15.0.0', '3.14.1.0') > 0);
+  assert.ok(compareVersions('3.9.2', '3.10.0') < 0);
+  const md = '# Version 3.14.1\n- Fixed: race\n\n# Version 3.14.0\n**MANDATORY UPDATE FOR QUBIC EP240 - 2026-11-18**\n- Updated: algo\n';
+  assert.match(notesFor(md, '3.14.0.0'), /MANDATORY/);
+  assert.equal(notesFor(md, '3.13.0.0'), '');
+  assert.equal(isMandatory('Version 3.14.0.0', notesFor(md, '3.14.0.0')), true);
+  assert.equal(isMandatory('Version 3.14.1.0', notesFor(md, '3.14.1.0')), false);
+  // Mittwoch 18.11.2026: ab 08:00 UTC alle 10 Minuten, sonst stündlich
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T07:59:00Z')), 3600);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T10:08:00Z')), 600);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-19T10:00:00Z')), 3600);
+});
+
+test('Miner-Status: neue Version bei GitHub wird erkannt, aber nicht freigegeben', async () => {
+  const fakeFetch = async (url) => {
+    if (url.includes('Releasenotes')) return new Response('# Version 3.15.0\nMANDATORY UPDATE FOR QUBIC EP245\n- Updated: algo\n');
+    return new Response(JSON.stringify({ tag_name: 'v3.15.0.0', published_at: '2026-12-23T10:00:00Z', html_url: 'https://github.com/qubic-li/client/releases/tag/v3.15.0.0', body: 'Version 3.15.0.0' }));
+  };
+  const first = await pollMinerRelease(db, fakeFetch);
+  assert.equal(first.release.version, '3.15.0.0');
+  assert.equal(first.release.mandatory, true);
+  assert.equal((await pollMinerRelease(db, fakeFetch)).isNew, false);
+
+  // Ohne Miner-Verzeichnis: nichts freigegeben, also auch kein "Update ausstehend"
+  const r = await call('GET', '/v1/miner/status');
+  assert.equal(r.body.approved, null);
+  assert.equal(r.body.latest.version, '3.15.0.0');
+  assert.equal(r.body.updatePending, false);
+
+  // Mit freigegebener älterer Version: Update ausstehend
+  const payload = JSON.stringify({ version: '3.14.1.0', files: { 'linux-x64': { url: 'https://example.org/q.tar.gz', sha256: 'a'.repeat(64) } } });
+  const f = join(mkdtempSync(join(tmpdir(), 'ah-')), 'miner.json');
+  writeFileSync(f, JSON.stringify({ payload, signature: sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64') }));
+  const miner = loadMinerManifest(f, projectKey.publicKey.export({ format: 'jwk' }).x);
+  const srv = createServer(createApp({ db, cfg, pool: demoAdapter(), getProjects: getLoaded, getMiner: () => miner }));
+  await new Promise((res) => srv.listen(0, res));
+  try {
+    const s = await (await fetch(`http://127.0.0.1:${srv.address().port}/v1/miner/status`)).json();
+    assert.deepEqual(s.approved, { version: '3.14.1.0', mandatory: false });
+    assert.equal(s.updatePending, true);
+    assert.equal(s.latest.mandatory, true);
+  } finally { srv.close(); }
+});
+
+test('Miner-Verzeichnis: "mandatory" muss wahr oder falsch sein', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ah-'));
+  const pub = projectKey.publicKey.export({ format: 'jwk' }).x;
+  const write = (name, obj) => {
+    const payload = JSON.stringify(obj);
+    writeFileSync(join(dir, name), JSON.stringify({ payload, signature: sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64') }));
+    return loadMinerManifest(join(dir, name), pub);
+  };
+  const files = { 'linux-x64': { url: 'https://example.org/q.tar.gz', sha256: 'a'.repeat(64) } };
+  assert.equal(write('a.json', { version: '3.15.0.0', mandatory: true, files }).ok, true);
+  assert.equal(write('b.json', { version: '3.15.0.0', mandatory: 'ja', files }).ok, false);
+});
+
+test('Weltkarte zählt bestätigte Arbeit der letzten 24 Stunden, auch über den Epochenwechsel', () => {
+  const own = openDb(':memory:');
+  kvSet(own, 'network', { epoch: 201 });
+  const t = Math.floor(Date.now() / 1000);
+  const add = (id, country, epoch, updated, show = 1) => {
+    own.prepare('INSERT INTO participants (key, owner_device, show_on_map, country, created_at) VALUES (?, ?, ?, ?, ?)').run(id, id, show, country, t);
+    own.prepare(`INSERT INTO devices (device_id, public_key, alias, mode, address, participant, created_at)
+      VALUES (?, 'x', ?, 'self', ?, ?, ?)`).run(id, `ah${id}`, ADDR_PROJECT, id, t);
+    own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) VALUES (?, ?, 5, ?)').run(epoch, `ah${id}`, updated);
+  };
+  add('a', 'DE', 201, t - 3 * 3600);    // vor 3 Stunden: auf der Karte, aber nicht "gerade aktiv"
+  add('b', 'DE', 200, t - 20 * 3600);   // vorige Epoche, vor 20 Stunden: noch auf der Karte
+  add('c', 'AT', 201, t - 30 * 3600);   // vor 30 Stunden: nicht mehr
+  add('d', 'US', 201, t, 0);            // ohne Zustimmung: nie auf der Karte, aber gerade aktiv
+  const m = mapPoints(own, 15, 24);
+  assert.deepEqual(m.countries.map((c) => ({ ...c })), [{ country: 'DE', count: 2 }]);
+  assert.equal(m.activeParticipants, 1);
+  assert.equal(m.mapHours, 24);
+});
+
+test('Begrenzung: hinter einem Reverse Proxy zählt die weitergereichte Adresse', async () => {
+  const { clientIp, isPrivateAddress } = await import('../src/app.js');
+  const req = (remoteAddress, xff) => ({ socket: { remoteAddress }, headers: xff ? { 'x-forwarded-for': xff } : {} });
+  // Vom Proxy (privates Netz/Docker-Bridge): letzter Eintrag ist der, den der Proxy angehängt hat
+  assert.equal(clientIp(req('172.17.0.1', '1.2.3.4, 5.6.7.8')), '5.6.7.8');
+  assert.equal(clientIp(req('::ffff:127.0.0.1', '9.9.9.9')), '9.9.9.9');
+  // Direkt aus dem Internet: Kopfzeile wird ignoriert, sonst könnte jeder sie fälschen
+  assert.equal(clientIp(req('8.8.8.8', '1.1.1.1')), '8.8.8.8');
+  // Ohne Kopfzeile und mit TRUST_PROXY=off: Adresse der Verbindung
+  assert.equal(clientIp(req('192.168.1.5')), '192.168.1.5');
+  assert.equal(clientIp(req('10.0.0.2', '1.1.1.1'), 'off'), '10.0.0.2');
+  assert.equal(isPrivateAddress('172.32.0.1'), false);
+  assert.equal(isPrivateAddress('fd12:3456::1'), true);
+});
+
+test('Einstellungen: öffentlicher Schlüssel aus Datei, wenn keine Umgebungsvariable gesetzt ist', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  const dir = mkdtempSync(join(tmpdir(), 'ah-key-'));
+  const file = join(dir, 'signing-pubkey.txt');
+  writeFileSync(file, 'SCHLUESSEL\n');
+  assert.equal(loadConfig({ PROJECTS_PUBLIC_KEY_FILE: file }).projectsPublicKey, 'SCHLUESSEL');
+  assert.equal(loadConfig({ PROJECTS_PUBLIC_KEY_FILE: file, PROJECTS_PUBLIC_KEY: 'AUS_ENV' }).projectsPublicKey, 'AUS_ENV');
+  assert.equal(loadConfig({ PROJECTS_PUBLIC_KEY_FILE: join(dir, 'fehlt.txt') }).projectsPublicKey, '');
+  assert.equal(loadConfig({}).trustProxy, 'auto');
+  assert.equal(loadConfig({ TRUST_PROXY: 'off' }).trustProxy, 'off');
+});

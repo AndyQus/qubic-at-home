@@ -1,0 +1,39 @@
+[package]
+name = "qubic-at-home"
+version = "0.0.1"
+description = "Qubic@home – rechne mit an einer offenen KI"
+authors = ["andyqus"]
+edition = "2021"
+license = "UNLICENSED"
+
+[lib]
+name = "qubic_at_home_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+qubic-at-home-core = { path = "../core" }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util"] }
+dirs = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+hex = "0.4"
+rand = "0.8"
+# SSH für die Installation auf gemieteten Servern. ring statt aws-lc-rs: keine C-Werkzeuge nötig.
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "kex-dh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+
+# Linux: Knöpfe der Titelleiste festlegen (GNOME zeigt sonst nur „Schließen“). Gleiche Version wie in Tauri.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

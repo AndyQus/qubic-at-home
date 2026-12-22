@@ -1,0 +1,7 @@
+# Einheitlich LF im Repository
+* text=auto eol=lf
+# Shell-Skripte werden in die App eingebettet und auf Linux ausgeführt: immer LF
+*.sh text eol=lf
+*.png binary
+*.ico binary
+*.icns binary

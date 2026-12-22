@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto';
+import { now } from './db.js';
+import { publicKeyFromX, randomCode } from './crypto.js';
+import { isQubicId, looksLikeSeed, cleanText, isCountry } from './validate.js';
+
+// Kein Konto, keine Registrierung: Die Qubic-Adresse ist das Konto (Modus "self").
+// Wer für ein Projekt oder für Qubic@home rechnet, ist über sein Gerät bekannt.
+// Das erste Gerät einer Adresse darf Name und Team ändern; weitere Geräte zählen mit.
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+export function registerDevice(db, body, projects) {
+  const { publicKey, mode, address, projectId } = body ?? {};
+  if (!publicKeyFromX(publicKey)) throw new HttpError(400, 'Ungültiger Geräteschlüssel');
+  if (looksLikeSeed(address)) throw new HttpError(400, 'Das sieht aus wie ein Seed. Bitte niemals den Seed eingeben, nur die öffentliche Adresse (ID).');
+  if (db.prepare('SELECT 1 FROM devices WHERE public_key = ?').get(publicKey)) throw new HttpError(409, 'Gerät ist schon angemeldet');
+
+  let payout, participantKey, project = null;
+  if (mode === 'self') {
+    if (!isQubicId(address)) throw new HttpError(400, 'Ungültige Qubic-Adresse (60 Großbuchstaben)');
+    payout = address;
+    participantKey = address;
+  } else if (mode === 'project') {
+    project = projects.ok ? projects.projects.find((p) => p.id === projectId) : null;
+    if (!project) throw new HttpError(400, 'Unbekanntes oder nicht geprüftes Projekt');
+    payout = project.address;
+  } else {
+    // Zwei Möglichkeiten: für mich oder für ein Projekt. Qubic@home ist ein Projekt wie jedes andere.
+    throw new HttpError(400, 'Modus muss "self" oder "project" sein');
+  }
+
+  const deviceId = randomUUID();
+  const alias = `ah${randomCode(10).toLowerCase()}`;
+  participantKey ??= deviceId;
+  const t = now();
+
+  db.exec('BEGIN');
+  try {
+    const existing = db.prepare('SELECT key FROM participants WHERE key = ?').get(participantKey);
+    if (!existing) {
+      db.prepare('INSERT INTO participants (key, owner_device, created_at) VALUES (?, ?, ?)').run(participantKey, deviceId, t);
+    }
+    db.prepare(`INSERT INTO devices (device_id, public_key, alias, mode, address, project_id, participant, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(deviceId, publicKey, alias, mode, payout, project?.id ?? null, participantKey, t);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+  const owner = db.prepare('SELECT owner_device FROM participants WHERE key = ?').get(participantKey).owner_device;
+  return { deviceId, alias, payoutAddress: payout, participant: participantKey, isOwner: owner === deviceId };
+}
+
+function requireOwner(db, deviceId) {
+  const d = db.prepare('SELECT participant FROM devices WHERE device_id = ?').get(deviceId);
+  const p = db.prepare('SELECT * FROM participants WHERE key = ?').get(d.participant);
+  if (p.owner_device !== deviceId) {
+    throw new HttpError(403, 'Nur das erste Gerät dieser Adresse darf das ändern. Hole dir dort einen Übertragungscode.');
+  }
+  return p;
+}
+
+export function updateProfile(db, deviceId, body) {
+  const p = requireOwner(db, deviceId);
+  const name = body.name === undefined ? p.name : cleanText(body.name, 3, 24);
+  let team = body.team === undefined ? p.team : body.team === null ? null : cleanText(body.team, 3, 32);
+  if (name === null && body.name !== undefined) throw new HttpError(400, 'Name: 3–24 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
+  if (team === null && body.team) throw new HttpError(400, 'Team: 3–32 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
+  // Vorhandenes Team: dessen Schreibweise übernehmen, damit aus „team x“ und „Team X“ kein zweites Team wird.
+  if (team !== null && team !== p.team) {
+    const existing = db.prepare('SELECT team FROM participants WHERE team = ? COLLATE NOCASE LIMIT 1').get(team);
+    if (existing) team = existing.team;
+  }
+
+  // Weltkarte: nur das Land, keine Stadt und keine Koordinaten
+  let showOnMap = p.show_on_map, country = p.country;
+  if (body.showOnMap === false) { showOnMap = 0; country = null; }
+  if (body.showOnMap === true) {
+    if (!isCountry(body.country)) throw new HttpError(400, 'Für die Karte wird das Land gebraucht (z. B. DE)');
+    showOnMap = 1; country = body.country;
+  }
+  db.prepare('UPDATE participants SET name = ?, team = ?, show_on_map = ?, country = ?, city = NULL, lat = NULL, lon = NULL WHERE key = ?')
+    .run(name, team, showOnMap, country, p.key);
+  return getProfile(db, deviceId);
+}
+
+export function getProfile(db, deviceId) {
+  const d = db.prepare('SELECT * FROM devices WHERE device_id = ?').get(deviceId);
+  const p = db.prepare('SELECT * FROM participants WHERE key = ?').get(d.participant);
+  return {
+    deviceId, alias: d.alias, mode: d.mode, payoutAddress: d.address, projectId: d.project_id,
+    isOwner: p.owner_device === deviceId,
+    name: p.name, team: p.team, showOnMap: !!p.show_on_map, country: p.country ?? null,
+  };
+}
+
+// Neuer PC: Das alte Gerät erzeugt einen Code, das neue Gerät gibt ihn ein.
+export function createTransferCode(db, deviceId) {
+  const p = requireOwner(db, deviceId);
+  db.prepare('DELETE FROM transfer_codes WHERE participant = ? OR expires_at < ?').run(p.key, now());
+  const code = randomCode(8);
+  const expiresAt = now() + 15 * 60;
+  db.prepare('INSERT INTO transfer_codes (code, participant, expires_at) VALUES (?, ?, ?)').run(code, p.key, expiresAt);
+  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt };
+}
+
+export function claimWithCode(db, deviceId, body) {
+  const code = typeof body?.code === 'string' ? body.code.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+  const row = db.prepare('SELECT * FROM transfer_codes WHERE code = ?').get(code);
+  if (!row || row.expires_at < now()) throw new HttpError(400, 'Code unbekannt oder abgelaufen');
+  const d = db.prepare('SELECT participant FROM devices WHERE device_id = ?').get(deviceId);
+  if (d.participant !== row.participant) throw new HttpError(400, 'Dieses Gerät gehört nicht zu derselben Adresse');
+  db.prepare('UPDATE participants SET owner_device = ? WHERE key = ?').run(deviceId, row.participant);
+  db.prepare('DELETE FROM transfer_codes WHERE code = ?').run(code);
+  return getProfile(db, deviceId);
+}

@@ -1,0 +1,146 @@
+[English](README.md) · **Deutsch**
+
+# Qubic@home – Server
+
+Ein einziger Container ohne fremde Abhängigkeiten (nur Node.js 22). Auf dem Host ist nur Docker nötig; die Linux-Pakete zum Bauen der App (WebKit usw.) braucht der Server nicht. Er liefert Rangliste, Weltkarte, Projektliste, Netzwerk- und Kursdaten an die Apps.
+
+## Starten (zu Hause mit Docker Desktop)
+
+```
+cd server
+docker compose up -d --build
+```
+
+Dann im Browser öffnen: <http://localhost:8080>
+
+Stoppen: `docker compose down` · Logs ansehen: `docker compose logs -f`
+
+Ohne weitere Einstellungen läuft der Server mit **Demo-Daten** (Pool-Adapter `demo`). Rangliste und Karte zeigen dann erfundene Zahlen und sind als „Demo“ gekennzeichnet. Netzwerk- und Kursdaten sind echt.
+
+## Veröffentlichung auf Docker Hub (qubic-at-home.qubic.tools)
+
+Nur der Server kommt auf Docker Hub, als `andyqus/qubic-at-home`. Die öffentliche Instanz läuft unter <https://qubic-at-home.qubic.tools> auf einem Server des Qubic-Core-Teams, so wie report.qubic.tools.
+
+**Bauen und veröffentlichen** (im Ordner `server`, auf dem Entwickler-PC):
+```powershell
+npm run setup -- --ohne-docker     # nur wenn sich Projekte oder die Miner-Version geändert haben
+.\publish-dockerhub.ps1            # bauen und lokal prüfen, es wird nichts hochgeladen
+docker login                       # einmalig
+.\publish-dockerhub.ps1 -Push      # hochladen als :<version> und :latest
+```
+Das Skript baut für `linux/amd64`, startet einen Testcontainer ohne jede Einstellung und meldet nur Erfolg, wenn `/health` antwortet und die signierte Projektliste geladen ist.
+
+**Was im Image steckt:** Server, Webseite, die signierte Projektliste, das Miner-Verzeichnis und der öffentliche Schlüssel, der beide prüft (`config/signing-pubkey.txt`). Es braucht deshalb **keine `.env` und keine Geheimnisse**; der private Signaturschlüssel verlässt den Signier-Rechner nie. Jede Änderung an Projektliste oder Miner-Version braucht ein neues Image.
+
+**Betrieb auf dem Host** (für das Core-Team):
+- Compose-Datei: [docker-compose.hub.yml](docker-compose.hub.yml). Image `andyqus/qubic-at-home:latest`, Port `8080` (nur auf `127.0.0.1`, für den Reverse Proxy), Daten in `/root/qubic-at-home/data:/data`.
+- Der Container startet nur so lange als root, bis `/data` ihm gehört, und läuft dann als Nutzer `node` (UID 1000). Der Datenordner darf auf dem Host also root gehören.
+- HTTPS über einen Reverse Proxy, z. B. Caddy:
+  ```caddyfile
+  qubic-at-home.qubic.tools {
+      encode gzip
+      reverse_proxy localhost:8080
+  }
+  ```
+- Hinter dem Proxy zählt die Begrenzung die Adresse, die der Proxy an `X-Forwarded-For` anhängt (nur bei Verbindungen aus einem privaten Netz, also vom Proxy selbst). `TRUST_PROXY=off` schaltet das ab.
+- Prüfung: `https://qubic-at-home.qubic.tools/health`. Aktualisieren: `docker compose -f docker-compose.hub.yml pull && docker compose -f docker-compose.hub.yml up -d`.
+- `/root/qubic-at-home/data` sichern (SQLite-Datenbank mit Geräten, Profilen und Rangliste).
+- Nötiger Zugriff nach außen: `rpc.qubic.org`, `report.qubic.tools`, `www.ecb.europa.eu`, `api.github.com` und `raw.githubusercontent.com` (qli-Versionen).
+
+Die Apps nutzen ab Werk `https://qubic-at-home.qubic.tools` (eingebaut; `AH_SERVER_URL` beim Bauen nur für einen anderen Server).
+
+## Einstellungen
+
+`.env.example` nach `.env` kopieren und anpassen. Wichtig:
+
+| Variable | Bedeutung |
+| --- | --- |
+| `POOL_ADAPTER` | `demo` (Test) oder `qubicli` (sobald die Schnittstelle von qubic.li bekannt ist) |
+| `PROJECTS_PUBLIC_KEY` | Öffentlicher Schlüssel der Projektliste. Leer: wird aus `config/signing-pubkey.txt` gelesen (im Image: `/config/signing-pubkey.txt`) |
+| `TRUST_PROXY` | `auto` (Standard): Hinter einem Reverse Proxy nutzt die Begrenzung die Adresse aus `X-Forwarded-For`, aber nur bei Verbindungen aus einem privaten Netz. `off`: immer die Adresse der Verbindung |
+| `MAP_HOURS` | Zeitraum der Weltkarte in Stunden (Standard 24): Wer darin bestätigte Arbeit geliefert hat, zählt für sein Land |
+| `POLL_SECONDS` | Abfrage-Intervall, mindestens 60 (Bitte von report.qubic.tools) |
+
+## Projektliste und Miner-Verzeichnis
+
+Die Liste der Projekte, für die man rechnen kann, und das Miner-Verzeichnis (welche qli-Client-Version die Apps laden dürfen, mit SHA-256) werden beim Prüfer signiert, nicht auf dem Server. Wer den Server übernimmt, kann so keine Adresse austauschen.
+
+```
+npm run setup
+```
+
+Das Skript erzeugt den Schlüssel (außerhalb des Projekts, in `~/.qubic-at-home/`), holt die neueste qli-Client-Version mit Prüfsummen von GitHub, signiert Miner-Verzeichnis und Projektliste (`projekte.json`), trägt den öffentlichen Schlüssel in `.env` und `app/signing-pubkey.txt` ein und startet den Server mit Docker. Die App lädt den Miner nur, wenn Signatur und SHA-256 stimmen. Beim ersten Lauf legt `npm run setup` zwei Einträge an: `entwickler` (Entwickler und Betrieb von Qubic@home, `"developer": true`) und `core-dev` (Qubic Core-Entwickler, Adresse zunächst leer). Einträge mit leerer Adresse überspringt das Skript mit einem Hinweis, sie werden nicht signiert und erscheinen nicht in der App.
+
+### Neue qli-Version freigeben
+
+Der Server prüft stündlich bei GitHub (`qubic-li/client`), ob es eine neue qli-Version gibt, mittwochs ab 08:00 UTC alle 10 Minuten (Epochenwechsel 12:00 UTC; Pflicht-Versionen kommen meist kurz davor oder einige Stunden danach). Eine neue Version **gibt er nicht selbst frei**: Sonst könnte ein übernommenes GitHub-Konto Schadcode auf alle Rechner bringen. Er meldet sie nur:
+
+- im Log des Servers: `[miner] Neue qli-Version 3.15.0.0 (PFLICHT-UPDATE) bei GitHub, freigegeben ist 3.14.1.0`,
+- auf der Webseite des Servers neben der freigegebenen Version,
+- in der App unter *Einstellungen › Info* („Neueste Version bei qli … noch nicht freigegeben“),
+- über `GET /v1/miner/status`.
+
+„Pflicht-Update“ heißt: qli schreibt „MANDATORY“ in den Release-Text oder in `Releasenotes.md`. Dann zügig freigeben, der Algorithmus der neuen Epoche läuft meist nur mit der neuen Version.
+
+Freigeben (auf dem Rechner mit dem Schlüssel, im Ordner `server`):
+
+```powershell
+npm run miner:release              # prüfen, signieren, config/miner.json schreiben
+.\publish-dockerhub.ps1 -Push       # danach das Server-Image mit der neuen Freigabe veröffentlichen (öffentlicher Server)
+```
+
+Das Skript zeigt Version, Pflicht-Kennzeichen und Release-Notes, übernimmt die SHA-256 der Windows- und Linux-Datei von GitHub (fehlt sie dort, lädt es die Datei und rechnet selbst) und signiert. Ist die Version schon freigegeben, tut es nichts (`--erneut` signiert trotzdem neu). Eine ältere Version als die freigegebene lehnt es ab. Mit `docker-compose.yml` (Ordner `./config` eingebunden) liest der Server die Datei innerhalb einer Minute neu, ohne Neustart.
+
+Danach übernehmen alle Apps und Server-Dienste die Version selbst: Sie holen das Miner-Verzeichnis stündlich (mittwochs ab 08:00 UTC alle 10 Minuten) oder sofort über *Jetzt prüfen*, laden die neue Version, während die alte weiterrechnet, prüfen die SHA-256 und starten den Miner einmal neu. Ein Wechsel mitten in der Epoche ist unbedenklich.
+
+## Schnittstelle (für die Apps)
+
+| Methode und Pfad | Inhalt |
+| --- | --- |
+| `GET /health` | Läuft der Server? Welcher Pool-Adapter? |
+| `GET /v1/network` | Epoche, Tick, aktive Adressen, Tick-Qualität (Qubic RPC) |
+| `GET /v1/price` | Aktueller Kurs in USD und EUR mit Quellen |
+| `GET /v1/price/at?t=<unix>` | Kurs zu einem Zeitpunkt (für Auszahlungen) |
+| `GET /v1/task` | Aktuelle Aufgabe des Netzwerks (z. B. Bitcoin-Richtung) mit Erklärung in DE/EN, Tipp der Kolonie, `epoch` und `network {solutions, perMinute}` (Netzwerk insgesamt, für den Vergleich mit dem eigenen PC). `highlights` tragen einen `key` |
+| `GET /v1/leaderboard?by=person\|team&epoch=<n>` | Rangliste aus vom Pool bestätigter Arbeit |
+| `GET /v1/teams` | Alle vorhandenen Teams: `teams: [{name, members, solutions}]` (Mitglieder, bestätigte Lösungen der aktuellen Epoche). Die App bietet sie zur Auswahl an, die Webseite zeigt sie im Tab *Teams*. Bei `PUT /v1/me` übernimmt der Server die Schreibweise eines vorhandenen Teams (Groß-/Kleinschreibung egal) |
+| `GET /v1/map` | `activeParticipants`: gerade aktive Teilnehmer (bestätigte Arbeit in der aktuellen Epoche innerhalb `ACTIVE_MINUTES`). `countries: [{country, count}]`: Teilnehmer je Land mit bestätigter Arbeit in den letzten `mapHours` Stunden (`MAP_HOURS`, Standard 24), nur mit Zustimmung. Die Webseite zeigt sie im Tab *Weltkarte* |
+| `GET /v1/projects` | Signierte Projektliste (`payload` + `signature`) |
+| `GET /v1/projects/overview` | Projekte für die Webseite: ohne Entwickler-Eintrag, je Projekt Name, Beschreibung (de/en), öffentliche Qubic-ID (`address`), Webseite und `supporters {devices, active}` (Geräte im Modus „Für ein Projekt“ mit diesem Projekt / davon mit bestätigter Arbeit in der aktuellen Epoche innerhalb `ACTIVE_MINUTES`); Projekte ohne Adresse mit `pending: true` |
+| `GET /v1/miner` | Signiertes Miner-Verzeichnis: erlaubte qli-Client-Version mit SHA-256, `mandatory` (Pflicht-Update laut qli, optional) |
+| `GET /v1/miner/status` | Nur zur Anzeige, nicht signiert: `approved {version, mandatory}` (freigegeben), `latest {version, publishedAt, url, mandatory, notes, checkedAt}` (neueste bei GitHub), `updatePending` (neuere Version noch nicht freigegeben) |
+| `POST /v1/devices/register` | Gerät anmelden (`publicKey`, `mode`, `address` oder `projectId`) |
+| `GET /v1/me`, `PUT /v1/me` | Eigenes Profil lesen oder ändern (signiert). Weltkarte: `showOnMap` und `country` (zwei Großbuchstaben); Stadt und Koordinaten werden nicht angenommen. |
+| `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Profil auf einen neuen PC übertragen (signiert) |
+
+Signierte Anfragen tragen die Kopfzeilen `x-device-id`, `x-timestamp` und `x-signature`. Signiert wird mit dem Ed25519-Schlüssel des Geräts über `METHODE\nPFAD\nZEITSTEMPEL\nTEXT`. Der Zeitstempel muss aktuell sein und immer größer werden.
+
+## Sicherheit
+
+- Seeds werden erkannt und abgelehnt, nie gespeichert.
+- Nur vom Pool bestätigte Arbeit zählt; die App kann nichts selbst melden.
+- Weltkarte nur pro Land und nur zusammengefasst; keine Städte, keine Koordinaten.
+- Die Webseite liefert nur eine feste Liste von Dateien aus (`/`, `/index.html`, `/worldmap.js`), keine beliebigen Pfade aus `public/`.
+- Höchstens 30 schreibende Anfragen pro Minute und IP, Anfragen höchstens 10 KB.
+
+## Tests
+
+```
+npm test
+```
+
+## Noch offen
+
+- Adapter für qubic.li: Schnittstelle für bestätigte Arbeit pro Alias bei qubic.li anfragen.
+- Nachweis per Kleinstüberweisung, falls das erste Gerät einer Adresse verloren ist (bis dahin: Übertragungscode).
+- Zweite, unabhängige Kursquelle zur Kontrolle: report.qubic.tools und CoinGecko haben dieselbe Herkunft (Qubics Stats-Dienst bezieht von CoinGecko).
+
+## Neue Projekte aufnehmen (auch per Pull Request)
+
+1. Eintrag in `projekte.json` ergänzen: `id`, `name`, `description_de`, `description_en`, `website` (nur https), `address` (öffentliche Qubic-ID, 60 Großbuchstaben). Ist die Adresse noch unbekannt, `address` leer lassen: Das Projekt erscheint dann nur auf der Webseite mit „Adresse folgt“, nicht in der App.
+2. Vorschläge aus der Community kommen als Pull Request mit genau dieser Änderung. Vor dem Merge prüfen, ob die Adresse wirklich zum Projekt gehört (Nachweis z. B. über die offizielle Webseite oder einen Kanal des Projekts).
+3. Nach dem Merge `npm run setup` ausführen. Erst dieser Schritt signiert die Liste mit dem privaten Schlüssel; ein Pull Request allein kann also keine Adresse in die App bringen.
+4. Den Ordner `config/` auf den Server kopieren. Der Server lädt die Liste jede Minute neu.
+
+Damit die Webseite auf die Vorschläge verlinkt, `PROJECT_SUBMIT_URL` in `.env` setzen (z. B. die Adresse des öffentlichen Repositorys).
+

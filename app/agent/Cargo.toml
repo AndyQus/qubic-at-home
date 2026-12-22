@@ -1,0 +1,24 @@
+[package]
+name = "qubic-at-home-agent"
+version = "0.0.1"
+description = "Qubic@home – Dienst für Linux-Server ohne Bildschirm, fernsteuerbar aus der App"
+authors = ["andyqus"]
+edition = "2021"
+license = "UNLICENSED"
+
+[[bin]]
+name = "qubic-at-home-agent"
+path = "src/main.rs"
+
+[dependencies]
+qubic-at-home-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "sync", "signal"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

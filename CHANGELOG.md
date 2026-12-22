@@ -1,0 +1,17 @@
+**English** · [Deutsch](CHANGELOG.de.md)
+
+# Changelog
+
+All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
+
+## [Unreleased]
+
+First public version **0.0.1**.
+
+- **Desktop app for Windows and Linux.** Downloads the official miner (qli-Client by qubic.li) by itself, checks its signature (Ed25519) and SHA-256 checksum, and computes with the released cores: by default half of the logical processors, always; optionally only while the PC is not in use, or on a schedule. The graphics card can compute as well.
+- **Recipients.** For me (your own Qubic address), for a project from the signed project list, up to 2 further recipients with a fixed number of cores, and 1 core for the developer from 6 released cores (shown during setup, adjustable, can be set to 0). Each recipient has its own miner.
+- **My computers.** Pair further PCs on your network with a one-time code, set up rented Ubuntu servers via SSH (service `qubic-at-home-agent`), control all of them via TLS with a pinned certificate and signed commands.
+- **Overview.** Live miner log, solutions and performance, epoch and price, leaderboard and teams, world map (countries only, opt-in), payouts with prices and CSV export, *Neurons* and *Brain* animations.
+- **Server** as Docker image `andyqus/qubic-at-home` at <https://qubic-at-home.qubic.tools> (built into the app as the default): signed project list and signed miner release, leaderboard, map, network and price data.
+- Interface and documentation in English and German.
+- Beta version: a **Beta** badge next to the version number; *Settings › Info* and the server web page show a disclaimer with all data sources.

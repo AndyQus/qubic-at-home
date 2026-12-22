@@ -1,0 +1,13 @@
+{
+  "version": "3.10.2",
+  "files": {
+    "windows-x64": {
+      "url": "https://github.com/qubic-li/client/releases/download/v3.10.2/qli-Client-3.10.2-Windows-x64.zip",
+      "sha256": "SHA256-DER-HERUNTERGELADENEN-DATEI-EINTRAGEN-64-ZEICHEN-HEX"
+    },
+    "linux-x64": {
+      "url": "https://github.com/qubic-li/client/releases/download/v3.10.2/qli-Client-3.10.2-Linux-x64.tar.gz",
+      "sha256": "SHA256-DER-HERUNTERGELADENEN-DATEI-EINTRAGEN-64-ZEICHEN-HEX"
+    }
+  }
+}

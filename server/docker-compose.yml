@@ -1,0 +1,18 @@
+services:
+  qubic-at-home:
+    build: .
+    container_name: qubic-at-home-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # Datenbank in einem Docker-Volume (bleibt bei Updates erhalten)
+      - qubic-at-home-data:/data
+      # Signierte Projektliste (projects.json) aus dem Ordner ./config, nur lesbar
+      - ./config:/config:ro
+
+volumes:
+  qubic-at-home-data:

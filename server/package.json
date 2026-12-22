@@ -1,0 +1,14 @@
+{
+  "name": "qubic-at-home-server",
+  "version": "0.0.1",
+  "description": "Server für Qubic@home: Rangliste, Weltkarte, Projekte, Netzwerk- und Kursdaten",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings src/index.js",
+    "test": "node --no-warnings --test",
+    "setup": "node scripts/setup.js",
+    "miner:release": "node scripts/miner-release.js"
+  }
+}

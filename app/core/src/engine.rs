@@ -1,0 +1,1075 @@
+//! Der Motor: Zustand, Einrichtung, Steuer-Takt für den Miner und Auszahlungs-Takt.
+//! Wird von der App (mit Fenster) und vom Server-Dienst (ohne Bildschirm) gleich benutzt.
+
+use crate::api::{self, Api, Device};
+use crate::controller::{decide, decide_gpu, Inputs, PartStatus, Status};
+use crate::hardware::{self, Hardware};
+use crate::keys::DeviceKey;
+use crate::miner::{Kind, Miner};
+use crate::monitor;
+use crate::payouts::{Ledger, Payout};
+use crate::settings::{self, looks_like_seed, Mode, Settings};
+use crate::split;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+
+pub type Res<T> = Result<T, String>;
+
+pub struct Core {
+    pub dir: PathBuf,
+    pub settings: Mutex<Settings>,
+    /// Änderungszeit von settings.json beim letzten eigenen Lesen/Schreiben (für Änderungen über die Konsole)
+    settings_mtime: Mutex<Option<SystemTime>>,
+    pub device: Mutex<Option<Device>>,
+    pub key: Mutex<DeviceKey>,
+    pub api: Api,
+    /// Gemeinsames Protokoll, Epochen-Zähler und Miner-Ordner. Dieser Miner selbst startet nie; gerechnet wird in
+    /// `cpu_miners` (je Empfänger einer) und `gpu_miner`, die sich Protokoll und Zähler mit ihm teilen.
+    pub miner: tokio::sync::Mutex<Miner>,
+    /// Miner für die Kerne, ein Platz je Empfänger (siehe `split.rs`). Ein Empfänger behält seinen Platz, solange er
+    /// Kerne bekommt; so startet sein Miner nicht neu, wenn sich bei anderen etwas ändert.
+    pub cpu_miners: tokio::sync::Mutex<Vec<Miner>>,
+    /// Miner für die Grafikkarte: eigener qli-Client, damit ihr Ein- und Ausschalten die Kerne nicht neu startet
+    pub gpu_miner: tokio::sync::Mutex<Miner>,
+    pub status: Mutex<Status>,
+    pub ledger: Mutex<Ledger>,
+    pub hardware: Hardware,
+    /// Geprüfte Projektliste (signiert), für die Adressen der Aufteilung
+    pub projects: Mutex<Vec<Value>>,
+    /// Miner-Verzeichnis beim nächsten Takt sofort neu holen („Jetzt prüfen“ in der App oder per Fernsteuerung)
+    pub miner_check: AtomicBool,
+    /// Persönliches Token für qubic.li (freiwillig, siehe `qli_token`). Nur für den Miner, der für mich rechnet.
+    qli_token: Mutex<Option<String>>,
+}
+
+fn mtime(dir: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(dir.join("settings.json")).and_then(|m| m.modified()).ok()
+}
+
+impl Core {
+    /// Lädt alles aus dem Datenordner. `defaults` gilt, wenn es noch keine Einstellungen gibt.
+    pub fn load(dir: PathBuf, defaults: impl FnOnce() -> Settings) -> Core {
+        let _ = std::fs::create_dir_all(&dir);
+        let mut s = Settings::load_or(&dir, defaults);
+        s.sanitize();
+        let device: Option<Device> = std::fs::read_to_string(dir.join("device.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+        let key = DeviceKey::load_or_create(&dir).expect("Geräteschlüssel");
+        let miner = Miner::new(&dir);
+        let gpu_miner = miner.gpu_twin();
+        let cpu_miners = (0..split::MAX_CPU_SLOTS).map(|i| miner.twin(Kind::Cpu, i)).collect();
+        Core {
+            settings_mtime: Mutex::new(mtime(&dir)),
+            settings: Mutex::new(s),
+            device: Mutex::new(device),
+            key: Mutex::new(key),
+            api: Api::new(),
+            miner: tokio::sync::Mutex::new(miner),
+            cpu_miners: tokio::sync::Mutex::new(cpu_miners),
+            gpu_miner: tokio::sync::Mutex::new(gpu_miner),
+            status: Mutex::new(Status { reason: "status.starting".into(), ..Default::default() }),
+            ledger: Mutex::new(Ledger::load(&dir)),
+            hardware: hardware::detect(),
+            projects: Mutex::new(Vec::new()),
+            miner_check: AtomicBool::new(false),
+            qli_token: Mutex::new(crate::qli_token::load(&dir)),
+            dir,
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    pub fn device(&self) -> Option<Device> {
+        self.device.lock().unwrap().clone()
+    }
+
+    pub fn save_device(&self, d: Option<Device>) {
+        let path = self.dir.join("device.json");
+        match &d {
+            Some(dev) => {
+                let _ = std::fs::write(&path, serde_json::to_vec_pretty(dev).unwrap_or_default());
+            }
+            None => {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        *self.device.lock().unwrap() = d;
+    }
+
+    /// Speichert und übernimmt Einstellungen (ohne Prüfung, siehe `update_settings`).
+    pub fn store_settings(&self, s: Settings) -> Res<()> {
+        s.save(&self.dir).map_err(|e| e.to_string())?;
+        *self.settings_mtime.lock().unwrap() = mtime(&self.dir);
+        *self.settings.lock().unwrap() = s;
+        Ok(())
+    }
+
+    /// Liest settings.json (und die Geräte-Anmeldung) neu, wenn sie jemand anderes geändert hat,
+    /// z. B. `qubic-at-home stop` oder `qubic-at-home setup …` in der Konsole.
+    pub fn reload_settings_if_changed(&self) {
+        let now = mtime(&self.dir);
+        let mut last = self.settings_mtime.lock().unwrap();
+        if now.is_some() && now != *last {
+            *last = now;
+            let mut s = Settings::load(&self.dir);
+            s.sanitize();
+            *self.settings.lock().unwrap() = s;
+            *self.device.lock().unwrap() = std::fs::read_to_string(self.dir.join("device.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+            if let Ok(k) = DeviceKey::load_or_create(&self.dir) {
+                *self.key.lock().unwrap() = k;
+            }
+        }
+    }
+
+    /// Ist ein persönliches Token für qubic.li hinterlegt und wann läuft es ab? Gibt das Token selbst nie heraus.
+    pub fn qli_token_status(&self) -> Value {
+        crate::qli_token::status(self.qli_token.lock().unwrap().as_deref(), chrono::Utc::now().timestamp())
+    }
+
+    /// Token hinterlegen (geprüft) oder mit `None` bzw. leerem Text entfernen. Fehler: siehe `qli_token::parse`.
+    /// Der Miner übernimmt die Änderung beim nächsten Takt (Neustart, falls er gerade für mich rechnet).
+    pub fn set_qli_token(&self, token: Option<String>) -> Res<Value> {
+        let token = token.map(|t| crate::qli_token::clean(&t)).filter(|t| !t.is_empty());
+        if let Some(t) = &token {
+            crate::qli_token::parse(t, chrono::Utc::now().timestamp()).map_err(str::to_string)?;
+        }
+        crate::qli_token::save(&self.dir, token.as_deref()).map_err(|e| e.to_string())?;
+        *self.qli_token.lock().unwrap() = token;
+        Ok(self.qli_token_status())
+    }
+
+    /// Token für den nächsten Start: nur gültig und nur, wenn für mich gerechnet wird.
+    fn token_for(&self, target_key: &str) -> Option<String> {
+        if target_key != "self" {
+            return None;
+        }
+        let t = self.qli_token.lock().unwrap().clone()?;
+        crate::qli_token::parse(&t, chrono::Utc::now().timestamp()).ok().map(|_| t)
+    }
+
+    /// Alle Miner (Kerne und Grafikkarte) anhalten, z. B. beim Beenden der App.
+    pub async fn stop_miners(&self) {
+        // Gleiche Reihenfolge wie im Steuer-Takt (erst Kerne, dann Grafikkarte)
+        for m in self.cpu_miners.lock().await.iter_mut() {
+            m.stop().await;
+        }
+        self.gpu_miner.lock().await.stop().await;
+    }
+
+    /// Miner-Verzeichnis sofort neu holen; eine neue Version wird dann gleich installiert.
+    pub fn request_miner_check(&self) {
+        self.miner_check.store(true, Ordering::SeqCst);
+    }
+
+    /// Hauptschalter. Einschalten hebt auch die Pausen von Kernen und Grafikkarte auf: „Weiter“ heißt, alles rechnet
+    /// wieder wie eingestellt.
+    pub fn set_enabled(&self, enabled: bool) -> Res<bool> {
+        let mut s = self.settings();
+        s.enabled = enabled;
+        if enabled {
+            s.cpu_paused = false;
+            s.gpu_paused = false;
+        }
+        self.store_settings(s)?;
+        Ok(enabled)
+    }
+
+    /// Pause-Knöpfe der Startseite: `part` ist "cpu" (Kerne) oder "gpu" (Grafikkarte). Der andere Teil rechnet weiter.
+    pub fn set_paused(&self, part: &str, paused: bool) -> Res<Settings> {
+        let mut s = self.settings();
+        match part {
+            "cpu" => s.cpu_paused = paused,
+            "gpu" => s.gpu_paused = paused,
+            _ => return Err("Unbekannter Teil".into()),
+        }
+        // War alles angehalten (Hauptschalter), soll „Weiter“ an einem Knopf diesen Teil wirklich starten
+        if !paused && !s.enabled {
+            s.enabled = true;
+            match part {
+                "cpu" => s.gpu_paused = true,
+                _ => s.cpu_paused = true,
+            }
+        }
+        self.store_settings(s.clone())?;
+        Ok(s)
+    }
+
+    /// Einstellungen aus der Oberfläche übernehmen. Modus und Adresse ändern sich nur über `setup`.
+    /// Ausnahme: Wer für ein Projekt rechnet und noch keine eigene Adresse hat, darf eine hinterlegen,
+    /// um einen Teil für sich zu rechnen. Fehler: "seed", "bad_address", "bad_split".
+    pub fn update_settings(&self, mut settings: Settings) -> Res<Settings> {
+        let current = self.settings();
+        let new_address = settings.address.as_deref().map(str::trim).filter(|a| !a.is_empty()).map(str::to_string);
+        if let Some(a) = &new_address {
+            if looks_like_seed(a) {
+                return Err("seed".into());
+            }
+        }
+        settings.mode = current.mode;
+        settings.project_id = current.project_id.clone();
+        settings.onboarded = current.onboarded;
+        settings.address = match (&current.address, new_address) {
+            (Some(a), _) => Some(a.clone()),
+            (None, Some(a)) if settings::is_qubic_id(&a) => Some(a),
+            (None, Some(_)) => return Err("bad_address".into()),
+            (None, None) => None,
+        };
+        // Weitere Empfänger müssen gültig sein (höchstens 2, keiner doppelt, je mindestens 1 Kern). Passen sie mit dem
+        // Entwickler-Kern nicht in die freigegebenen Kerne (z. B. übertragen auf einen Rechner mit weniger Kernen),
+        // kürzt `sanitize` sie von hinten; das ist kein Fehler. Den Entwickler-Kern passt die Regel an.
+        if !split::valid_alloc(&settings.alloc, settings.primary().as_deref(), settings.address.is_some()) {
+            return Err("bad_split".into());
+        }
+        settings.sanitize();
+        self.store_settings(settings.clone())?;
+        Ok(settings)
+    }
+
+    /// Erste Einrichtung oder Wechsel des Modus: Gerät beim Qubic@home-Server anmelden.
+    /// Fehler: "seed", "bad_address" oder Text vom Server.
+    pub async fn setup(&self, mode: Mode, address: Option<String>, project_id: Option<String>, support_dev: Option<bool>) -> Res<Value> {
+        let address = address.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+        if let Some(a) = &address {
+            if looks_like_seed(a) {
+                return Err("seed".into());
+            }
+        }
+        if mode == Mode::SelfPayout && !address.as_deref().is_some_and(settings::is_qubic_id) {
+            return Err("bad_address".into());
+        }
+        if mode == Mode::Project && project_id.as_deref().map_or(true, str::is_empty) {
+            return Err("bad_project".into());
+        }
+        let s = self.settings();
+        // Bei einem Wechsel bekommt das Gerät einen neuen Schlüssel (neues Gerät beim Server).
+        if self.device().is_some() {
+            let _ = std::fs::remove_file(self.dir.join("device.key"));
+            *self.key.lock().unwrap() = DeviceKey::load_or_create(&self.dir).map_err(|e| e.to_string())?;
+        }
+        let public_x = self.key.lock().unwrap().public_x();
+        let body = match mode {
+            Mode::SelfPayout => json!({ "publicKey": public_x, "mode": "self", "address": address }),
+            Mode::Project => json!({ "publicKey": public_x, "mode": "project", "projectId": project_id }),
+        };
+        let v = self.api.post_plain(&s.server_url, "/v1/devices/register", &body).await?;
+        let device: Device = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
+        self.save_device(Some(device));
+
+        let mut s = self.settings();
+        s.mode = mode;
+        s.address = if mode == Mode::SelfPayout { address } else { None };
+        s.project_id = if mode == Mode::Project { project_id } else { None };
+        s.alloc.clear();
+        s.gpu_target = None;
+        if let Some(d) = support_dev {
+            set_support_dev(&mut s, d);
+        }
+        s.onboarded = true;
+        s.sanitize();
+        self.store_settings(s)?;
+        Ok(v)
+    }
+
+    pub async fn signed(&self, method: &str, path: &str, body: Option<&Value>) -> Res<Value> {
+        let d = self.device().ok_or("Noch nicht eingerichtet")?;
+        let base = self.settings().server_url;
+        let key = DeviceKey::load_or_create(&self.dir).map_err(|e| e.to_string())?;
+        self.api.signed(&base, method, path, body, &key, &d.device_id).await
+    }
+
+    /// Zustand für Oberfläche bzw. Fernsteuerung
+    pub fn snapshot(&self) -> Value {
+        let ledger = self.ledger.lock().unwrap();
+        let year = chrono::Utc::now().format("%Y").to_string().parse::<i32>().unwrap_or(2026);
+        json!({
+            "settings": self.settings(),
+            "device": self.device(),
+            "status": self.status.lock().unwrap().clone(),
+            "hardware": self.hardware,
+            "signingKey": api::SIGNING_PUBKEY.is_some(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "payouts": { "count": ledger.entries.len(), "yearEur": ledger.year_total_eur(year), "year": year },
+            "devQuestion": self.settings().dev_question(),
+        })
+    }
+
+    /// Adresse eines Empfängers: "self", "developer" oder Projekt-ID. None, wenn unbekannt (Projekt nicht in der
+    /// geprüften Liste, keine eigene Adresse).
+    fn address_of(&self, s: &Settings, key: &str) -> Option<String> {
+        if key == "self" {
+            return s.address.clone();
+        }
+        let projects = self.projects.lock().unwrap();
+        let hit = if key == split::DEV_KEY { projects.iter().find(|p| p["developer"] == true) } else { projects.iter().find(|p| p["id"] == key) };
+        hit.and_then(|p| p["address"].as_str()).filter(|a| a.len() == 60).map(str::to_string)
+    }
+
+    /// Name eines Projekts aus der geprüften Liste (für das Kürzel im Protokoll)
+    fn project_name(&self, id: &str) -> String {
+        self.projects.lock().unwrap().iter().find(|p| p["id"] == id).and_then(|p| p["name"].as_str()).unwrap_or(id).to_string()
+    }
+
+    /// Kürzel im Protokoll für einen Empfänger: ICH/YOU, ENT/DEV oder bis zu fünf Zeichen des Projektnamens
+    fn short_names(&self, s: &Settings, en: bool) -> Vec<(String, String)> {
+        let mut keys: Vec<String> = s.primary().into_iter().collect();
+        keys.extend(s.alloc.iter().map(|a| a.target.clone()));
+        let mut out: Vec<(String, String)> = Vec::new();
+        for k in keys {
+            let short = match k.as_str() {
+                "self" => (if en { "YOU" } else { "ICH" }).to_string(),
+                _ => split::short_name(&self.project_name(&k), &out.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>()),
+            };
+            out.push((k, short));
+        }
+        out.push((split::DEV_KEY.to_string(), (if en { "DEV" } else { "ENT" }).to_string()));
+        out
+    }
+}
+
+/// Haken „Entwickler unterstützen“ (Einrichtung, Konsole, ältere Fernsteuerung) in Kerne übersetzen: an = Regel ab
+/// Werk (ab 6 Kernen 1 Kern), aus = bewusst 0.
+pub fn set_support_dev(s: &mut Settings, on: bool) {
+    if on {
+        s.dev_manual = false;
+        s.dev_ask = s.threads < split::DEV_AUTO_MIN_THREADS;
+        s.dev_cores = if s.dev_ask { 0 } else { s.dev_cores.max(1) };
+    } else {
+        s.dev_cores = 0;
+        s.dev_manual = true;
+        s.dev_ask = false;
+    }
+}
+
+/// Wie oft das Miner-Verzeichnis geholt wird: mittwochs ab 08:00 UTC alle 10 Minuten (Epochenwechsel um 12:00 UTC;
+/// Pflicht-Versionen von qli kommen meist kurz davor oder einige Stunden danach), sonst stündlich.
+pub fn manifest_interval(now: chrono::DateTime<chrono::Utc>) -> Duration {
+    use chrono::{Datelike, Timelike};
+    if now.weekday() == chrono::Weekday::Wed && now.hour() >= 8 {
+        Duration::from_secs(600)
+    } else {
+        Duration::from_secs(3600)
+    }
+}
+
+/// So viele Messungen (je 5 Sekunden) hintereinander muss ein neuer Arbeitszustand anhalten, bevor er gilt.
+/// Beim Start meldet der Client schon 0 it/s, bevor seine Rechenprozesse laufen: das soll nicht als Fehler erscheinen.
+const WORK_STATE_TICKS: u8 = 3;
+
+/// Beobachtet die Rechenprozesse des qli-Clients und meldet Wechsel fürs Protokoll. Der Client gibt deren eigene
+/// Ausgabe nicht weiter; so sieht man trotzdem, ob ein Rechenprozess läuft, endet oder auf Arbeit vom Pool wartet.
+#[derive(Default)]
+struct WorkWatch {
+    /// PID des Clients, zu dem die gemerkten Rechenprozesse gehören
+    client: Option<u32>,
+    workers: Vec<(u32, String)>,
+    /// Geltender Zustand (nach `WORK_STATE_TICKS` Bestätigungen)
+    state: Option<monitor::WorkState>,
+    candidate: Option<monitor::WorkState>,
+    seen: u8,
+}
+
+impl WorkWatch {
+    /// Neuer Messwert. `client` ist die PID des laufenden Clients (None: Miner läuft nicht). Ergebnis: Protokollzeilen
+    /// (auf Englisch, wenn `en`).
+    fn update(&mut self, client: Option<u32>, workers: &[(u32, String)], rate: Option<f64>, en: bool) -> Vec<String> {
+        let mut lines = Vec::new();
+        if client != self.client {
+            // Miner (neu) gestartet oder angehalten: Das steht schon im Protokoll, hier von vorn beginnen
+            *self = WorkWatch { client, ..Default::default() };
+            if client.is_none() {
+                return lines;
+            }
+        }
+        if client.is_none() {
+            return lines;
+        }
+        for (pid, name) in workers.iter().filter(|w| !self.workers.contains(w)) {
+            lines.push(tr(en, format!("Rechenprozess gestartet: {name} (PID {pid})"), format!("Worker process started: {name} (PID {pid})")));
+        }
+        for (pid, name) in self.workers.iter().filter(|w| !workers.contains(w)) {
+            lines.push(tr(en, format!("Rechenprozess beendet: {name} (PID {pid})"), format!("Worker process ended: {name} (PID {pid})")));
+        }
+        self.workers = workers.to_vec();
+        let now = monitor::work_state(rate, workers.len());
+        if now != self.candidate {
+            self.candidate = now;
+            self.seen = 0;
+        }
+        self.seen = self.seen.saturating_add(1);
+        if self.seen >= WORK_STATE_TICKS && now.is_some() && now != self.state {
+            self.state = now;
+            let n = workers.len();
+            let r = rate.unwrap_or(0.0);
+            lines.push(match now {
+                Some(monitor::WorkState::Working) => tr(en, format!("Pool schickt Arbeit: {r:.0} it/s, {n} Rechenprozess(e)"), format!("Pool sends work: {r:.0} it/s, {n} worker process(es)")),
+                Some(monitor::WorkState::WaitingForPool) => tr(
+                    en,
+                    format!("Keine Arbeit vom Pool: {n} Rechenprozess(e) laufen und warten auf Aufgaben (0 it/s). Normal: qubic.li verteilt Arbeit in Schüben"),
+                    format!("No work from the pool: {n} worker process(es) running and waiting for tasks (0 it/s). Normal: qubic.li hands out work in bursts"),
+                ),
+                _ => tr(
+                    en,
+                    "Kein Rechenprozess läuft (0 it/s). Der qli-Client startet ihn normalerweise selbst neu".into(),
+                    "No worker process running (0 it/s). The qli client usually restarts it itself".into(),
+                ),
+            });
+        }
+        lines
+    }
+}
+
+/// Text auf Deutsch oder Englisch (eigene Meldungen im Protokoll folgen der Sprache der App)
+fn tr(en: bool, de: String, en_text: String) -> String {
+    if en { en_text } else { de }
+}
+
+/// So viele Messungen (je 5 Sekunden) hintereinander muss die fremde Last über der Schwelle liegen.
+const HIGH_LOAD_TICKS: u8 = 6;
+
+/// Zustand eines Miners zwischen den Takten der Steuerung.
+struct Lane {
+    /// Nach einem Fehler erst ab dann wieder versuchen
+    backoff_until: std::time::Instant,
+    /// Letzter Fehler (gilt bis `backoff_until`)
+    error: Option<String>,
+    /// Empfänger (und ggf. Konto), mit dem der Miner gerade läuft
+    mining_for: Option<String>,
+    /// Neue Version ließ sich nicht laden: bis dahin rechnet die bisherige weiter, dann neuer Versuch
+    install_retry: std::time::Instant,
+    update_error: Option<String>,
+    /// Beobachtung der Rechenprozesse (nur fürs Protokoll und die Anzeige, greift nicht ein)
+    watch: WorkWatch,
+}
+
+impl Lane {
+    fn new() -> Self {
+        let now = std::time::Instant::now();
+        Lane { backoff_until: now, error: None, mining_for: None, install_retry: now, update_error: None, watch: WorkWatch::default() }
+    }
+
+    /// Fehler für die Anzeige: frischer Fehler (bis zum nächsten Versuch), sonst ein Update-Problem
+    fn shown_error(&self) -> Option<String> {
+        self.error.clone().filter(|_| std::time::Instant::now() < self.backoff_until).or_else(|| self.update_error.clone())
+    }
+}
+
+/// Für wen ein Miner in diesem Takt rechnet
+struct Plan {
+    /// Name fürs Protokoll (leer, wenn ich selbst der Empfänger bin)
+    name: String,
+    address: String,
+    token: Option<String>,
+    /// Adresse, mit Token auch der Fingerabdruck des Kontos: ändert sie sich, startet der Miner neu
+    identity: String,
+    alias: String,
+}
+
+/// Bringt einen Miner in den gewünschten Zustand: anhalten, (neu) starten oder weiterlaufen lassen.
+/// `threads` gilt nur für die Kerne. `reason` steht im Protokoll, wenn angehalten wird.
+async fn drive(core: &Core, miner: &mut Miner, lane: &mut Lane, want: bool, threads: u32, reason: &str, manifest: Option<&api::MinerManifest>, manifest_error: Option<&String>, plan: Option<&Plan>) {
+    let en = miner.english();
+    if !want {
+        if miner.is_running() {
+            let r = reason.trim_start_matches("status.");
+            miner.note(&tr(en, format!("Miner angehalten (Grund: {r})"), format!("Miner stopped (reason: {r})")));
+            miner.stop().await;
+        }
+        lane.mining_for = None;
+        return;
+    }
+    if std::time::Instant::now() < lane.backoff_until {
+        return;
+    }
+    let result: Result<(), String> = async {
+        let m = manifest.ok_or_else(|| manifest_error.cloned().unwrap_or_else(|| "Miner-Verzeichnis noch nicht geladen".into()))?;
+        let platform = core.hardware.platform.clone().ok_or("Plattform nicht unterstützt")?;
+        // Neue Version installieren. Klappt das nicht (Download, Prüfsumme), rechnet die laufende weiter.
+        let pending = miner.version.as_deref() != Some(m.version.as_str());
+        let installed = if miner.is_running() && pending && std::time::Instant::now() < lane.install_retry {
+            None
+        } else {
+            match miner.ensure_installed(core.api.http(), m, &platform).await {
+                Ok(exe) => {
+                    lane.update_error = None;
+                    Some(exe)
+                }
+                Err(e) if miner.is_running() => {
+                    let v = &m.version;
+                    miner.note(&tr(
+                        en,
+                        format!("qli-Client {v} konnte nicht installiert werden, die bisherige Version rechnet weiter: {e}"),
+                        format!("qli client {v} could not be installed, the previous version keeps running: {e}"),
+                    ));
+                    lane.update_error = Some(format!("qli-Client {v}: {e}"));
+                    lane.install_retry = std::time::Instant::now() + Duration::from_secs(600);
+                    None
+                }
+                Err(e) => return Err(e),
+            }
+        };
+        let exe = match installed {
+            Some(exe) => exe,
+            None => miner.running_version.clone().and_then(|v| miner.exe_for(&v)).ok_or("qli-Client nicht gefunden")?,
+        };
+        // Neue Version installiert, aber noch die alte läuft: sofort neu starten. Ein Wechsel mitten in der
+        // Epoche ist unbedenklich (qli veröffentlicht selbst Pflicht-Versionen mitten in einer Epoche).
+        if let Some((old, new)) = miner.outdated() {
+            if miner.is_running() {
+                miner.note(&tr(en, format!("Neustart: qli-Client {old} → {new} (neue Version)"), format!("Restart: qli client {old} → {new} (new version)")));
+                miner.stop().await;
+            }
+        }
+        let plan = plan.ok_or("Nicht eingerichtet")?;
+        let threads_changed = miner.kind == Kind::Cpu && miner.threads != threads;
+        if miner.is_running() && (threads_changed || lane.mining_for.as_deref() != Some(plan.identity.as_str())) {
+            // Jeder Neustart kostet Anlaufzeit; der Grund steht im Protokoll, damit man ihn nachvollziehen kann.
+            let note = if lane.mining_for.as_deref() != Some(plan.identity.as_str()) {
+                if lane.mining_for.as_deref().map(|m| m.split('|').next()) == Some(Some(plan.address.as_str())) {
+                    tr(en, "Neustart: Konto bei qubic.li geändert".into(), "Restart: qubic.li account changed".into())
+                } else {
+                    tr(en, "Neustart: anderer Empfänger".into(), "Restart: different recipient".into())
+                }
+            } else {
+                let (a, r) = (miner.threads, reason.trim_start_matches("status."));
+                tr(en, format!("Neustart: {a} → {threads} Kerne (Grund: {r})"), format!("Restart: {a} → {threads} cores (reason: {r})"))
+            };
+            miner.note(&note);
+            miner.stop().await;
+        }
+        if !miner.is_running() {
+            let gpu_version = crate::hardware::gpu_version(&core.hardware.gpus);
+            miner.start(&exe, &plan.address, plan.token.as_deref(), &plan.alias, threads, gpu_version)?;
+            let account = match (&plan.token, en) {
+                (None, _) => "",
+                (Some(_), false) => " (Konto bei qubic.li)",
+                (Some(_), true) => " (qubic.li account)",
+            };
+            let to = match (plan.name.is_empty(), en) {
+                (true, _) => String::new(),
+                (false, false) => format!(", Empfänger: {}", plan.name),
+                (false, true) => format!(", recipient: {}", plan.name),
+            };
+            let what = match (miner.kind, en) {
+                (Kind::Cpu, false) => format!("mit {threads} {}", if threads == 1 { "Kern" } else { "Kernen" }),
+                (Kind::Cpu, true) => format!("with {threads} {}", if threads == 1 { "core" } else { "cores" }),
+                (Kind::Gpu, false) => format!("für die Grafikkarte ({})", gpu_version.unwrap_or("Erkennung durch qli")),
+                (Kind::Gpu, true) => format!("for the graphics card ({})", gpu_version.unwrap_or("detected by qli")),
+            };
+            miner.note(&tr(en, format!("Miner gestartet {what}{to}{account}"), format!("Miner started {what}{to}{account}")));
+            lane.mining_for = Some(plan.identity.clone());
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(e) = result {
+        miner.note(&tr(en, format!("Fehler: {e}"), format!("Error: {e}")));
+        lane.error = Some(e);
+        lane.backoff_until = std::time::Instant::now() + Duration::from_secs(60);
+        if miner.is_running() {
+            miner.stop().await;
+        }
+        lane.mining_for = None;
+    }
+}
+
+/// Zustand fürs Protokoll und die Anzeige: „wartet auf Arbeit vom Pool“ bzw. „kein Rechenprozess“ statt nur „läuft“.
+/// Bei mehreren Minern gilt: Rechnet einer, rechnet der Teil; sonst wartet er, wenn einer wartet.
+fn work_reason(reason: &str, states: &[Option<monitor::WorkState>]) -> String {
+    use monitor::WorkState::*;
+    if reason != "status.running" || states.contains(&Some(Working)) {
+        return reason.to_string();
+    }
+    if states.contains(&Some(WaitingForPool)) {
+        "status.waiting_pool".to_string()
+    } else if states.contains(&Some(NoWorker)) {
+        "status.no_worker".to_string()
+    } else {
+        reason.to_string()
+    }
+}
+
+/// Zustand eines einzelnen Miners für die Anzeige: "working", "waiting", "no_worker" (None: gerade gestartet)
+fn state_name(state: Option<monitor::WorkState>) -> Option<String> {
+    state.map(|s| match s {
+        monitor::WorkState::Working => "working",
+        monitor::WorkState::WaitingForPool => "waiting",
+        monitor::WorkState::NoWorker => "no_worker",
+    }.to_string())
+}
+
+/// Summe zweier optionaler Werte; None nur, wenn beide fehlen
+fn sum_opt(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    match (a, b) {
+        (None, None) => None,
+        (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
+    }
+}
+
+/// Verteilt die Empfänger auf die festen Plätze der CPU-Miner. Ein Empfänger behält seinen Platz, solange er Kerne
+/// bekommt; der gewählte Empfänger nimmt bevorzugt Platz 0 (gleicher Name beim Pool wie vor dem Umbau).
+fn assign_slots(slots: &mut [Option<String>], parts: &[(String, u32)], primary: &str) {
+    for s in slots.iter_mut() {
+        if s.as_ref().is_some_and(|k| !parts.iter().any(|(p, _)| p == k)) {
+            *s = None;
+        }
+    }
+    for (k, _) in parts {
+        if slots.iter().any(|s| s.as_deref() == Some(k.as_str())) {
+            continue;
+        }
+        let free = if k == primary && slots[0].is_none() { Some(0) } else { slots.iter().position(|s| s.is_none()) };
+        if let Some(i) = free {
+            slots[i] = Some(k.clone());
+        }
+    }
+}
+
+/// Steuer-Takt: alle 5 Sekunden entscheiden, ob und wie gerechnet wird. `on_status` bekommt jeden neuen Zustand.
+/// Für die Kerne läuft je Empfänger ein qli-Client mit seiner Kernzahl, für die Grafikkarte ein eigener; alle starten
+/// und halten unabhängig voneinander an.
+pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status) + Send + 'static) {
+    let mut load = monitor::LoadMeter::new();
+    let mut high_count = 0u8;
+    let mut manifest: Option<(api::MinerManifest, std::time::Instant)> = None;
+    let mut manifest_error: Option<String> = None;
+    let mut manifest_retry = std::time::Instant::now();
+    let mut cpu_lanes: Vec<Lane> = (0..split::MAX_CPU_SLOTS).map(|_| Lane::new()).collect();
+    let mut slot_keys: Vec<Option<String>> = vec![None; split::MAX_CPU_SLOTS];
+    let mut gpu_lane = Lane::new();
+    let mut last_tick = std::time::Instant::now();
+    let mut tally_saved = std::time::Instant::now();
+    // Epoche des Netzwerks (vom Qubic@home-Server), falls der Miner sie nicht selbst nennt
+    let mut network_checked: Option<std::time::Instant> = None;
+    // Rechner wach halten, solange gerechnet wird (Windows zählt CPU-Last nicht als Aktivität)
+    let mut awake = monitor::KeepAwake::new();
+    let mut awake_error_noted = false;
+    // Epoche, für die die Protokolldatei gerade geschrieben wird (neue Epoche → neue Datei)
+    let mut log_epoch: Option<u32> = None;
+    // Zuletzt ein Programm im Vollbild gesehen (für die Wartezeit der Grafikkarte danach)
+    let mut fullscreen_seen: Option<std::time::Instant> = None;
+    loop {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let elapsed = last_tick.elapsed().as_secs().min(30);
+        last_tick = std::time::Instant::now();
+        core.reload_settings_if_changed();
+        let s = core.settings();
+        let en = s.language == "en";
+        let device = core.device();
+        let idle = monitor::idle_seconds();
+        let battery = monitor::on_battery();
+        if s.gpu && monitor::fullscreen_app() == Some(true) {
+            fullscreen_seen = Some(std::time::Instant::now());
+        }
+        let miner_dir = {
+            let hub = core.miner.lock().await;
+            hub.set_english(en);
+            hub.dir().to_path_buf()
+        };
+        let other = load.other_load(&miner_dir);
+        high_count = if other > s.load_threshold as f32 { high_count.saturating_add(1) } else { 0 };
+        let now = chrono::Local::now();
+        let minutes = now.format("%H").to_string().parse::<u32>().unwrap_or(0) * 60 + now.format("%M").to_string().parse::<u32>().unwrap_or(0);
+        let inputs = Inputs {
+            onboarded: s.onboarded && device.is_some(),
+            hardware_ok: core.hardware.supported,
+            minutes_now: minutes,
+            idle_seconds: idle,
+            on_battery: battery,
+            // Erst nach 30 Sekunden durchgehend hoher Last anhalten: kurze Spitzen (Programmstart, Laden) zählen nicht
+            high_load: high_count >= HIGH_LOAD_TICKS,
+            fullscreen_seconds: fullscreen_seen.map(|t| t.elapsed().as_secs()),
+        };
+        let (threads, reason) = decide(&s, &inputs);
+        let (gpu_on, gpu_reason) = decide_gpu(&s, &inputs);
+
+        let mut network_epoch = None;
+        if network_checked.map_or(true, |t| t.elapsed() > Duration::from_secs(600)) {
+            network_checked = Some(std::time::Instant::now());
+            network_epoch = core.api.get(&s.server_url, "/v1/network").await.ok().and_then(|v| v["epoch"].as_u64()).map(|e| e as u32);
+        }
+
+        // Miner-Verzeichnis (signiert) auffrischen, auch in Pausen, damit die App eine neue Version anzeigen kann.
+        // Schlägt das fehl, gilt die zuletzt geprüfte Liste weiter.
+        // Erst nach der Einrichtung einlösen, sonst ginge „Jetzt prüfen“ vorher verloren
+        let check_now = inputs.onboarded && core.miner_check.swap(false, Ordering::SeqCst);
+        let due = manifest.as_ref().map_or(true, |(_, t)| t.elapsed() >= manifest_interval(chrono::Utc::now()));
+        if inputs.onboarded && (check_now || (due && std::time::Instant::now() >= manifest_retry)) {
+            match core.api.miner_manifest(&s.server_url).await {
+                Ok(m) => {
+                    if manifest.as_ref().is_some_and(|(old, _)| old.version != m.version) {
+                        let v = &m.version;
+                        let text = match (m.mandatory, en) {
+                            (false, false) => format!("Neue Version des qli-Clients freigegeben: {v}"),
+                            (true, false) => format!("Neue Version des qli-Clients freigegeben: {v} (Pflicht-Update)"),
+                            (false, true) => format!("New qli client version approved: {v}"),
+                            (true, true) => format!("New qli client version approved: {v} (mandatory update)"),
+                        };
+                        core.miner.lock().await.note(&text);
+                        for lane in cpu_lanes.iter_mut().chain(std::iter::once(&mut gpu_lane)) {
+                            lane.update_error = None;
+                            lane.install_retry = std::time::Instant::now();
+                        }
+                    }
+                    if check_now {
+                        for lane in cpu_lanes.iter_mut().chain(std::iter::once(&mut gpu_lane)) {
+                            lane.install_retry = std::time::Instant::now();
+                        }
+                    }
+                    manifest = Some((m, std::time::Instant::now()));
+                    manifest_error = None;
+                    // Projektliste zusammen mit dem Miner-Verzeichnis auffrischen (beide signiert)
+                    if let Ok(Value::Array(list)) = core.api.get_verified(&s.server_url, "/v1/projects").await {
+                        *core.projects.lock().unwrap() = list;
+                    }
+                }
+                Err(e) => {
+                    manifest_error = Some(e);
+                    manifest_retry = std::time::Instant::now() + Duration::from_secs(60);
+                }
+            }
+        }
+
+        // Für wen jetzt? Kerne je Empfänger (Entwickler, weitere Empfänger, Rest an den gewählten Empfänger).
+        let primary = s.primary().unwrap_or_default();
+        let mut parts = if threads > 0 && device.is_some() { split::allocate(threads, &primary, &s.alloc, s.dev_cores) } else { Vec::new() };
+        // Empfänger ohne bekannte Adresse (Projekt nicht mehr in der Liste): ihre Kerne rechnen für den gewählten
+        let mut orphaned = 0;
+        parts.retain(|(k, c)| {
+            let keep = *k == primary || core.address_of(&s, k).is_some();
+            if !keep {
+                orphaned += c;
+            }
+            keep
+        });
+        if orphaned > 0 {
+            match parts.iter_mut().find(|(k, _)| *k == primary) {
+                Some(p) => p.1 += orphaned,
+                None => parts.insert(0, (primary.clone(), orphaned)),
+            }
+        }
+        assign_slots(&mut slot_keys, &parts, &primary);
+        let shorts = core.short_names(&s, en);
+        let short = |k: &str| shorts.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_else(|| "???".into());
+        let make_plan = |d: &Device, key: &str, alias: String| {
+            let address = core.address_of(&s, key).unwrap_or_else(|| d.payout_address.clone());
+            // Eigene Kerne mit persönlichem Token: für das Konto bei qubic.li statt für die Adresse
+            let token = core.token_for(key);
+            let identity = match &token {
+                Some(t) => format!("{address}|konto:{:x}", crate::qli_token::fingerprint(t)),
+                None => address.clone(),
+            };
+            let name = match key {
+                "self" => String::new(),
+                split::DEV_KEY => (if en { "developer" } else { "Entwickler" }).to_string(),
+                id => core.project_name(id),
+            };
+            Plan { name, address, token, identity, alias }
+        };
+        // Die Grafikkarte rechnet fest für einen gewählten Empfänger
+        let gpu_key = s.gpu_recipient().filter(|k| *k == primary || core.address_of(&s, k).is_some()).unwrap_or_else(|| primary.clone());
+
+        let mut cpus = core.cpu_miners.lock().await;
+        let mut gpu = core.gpu_miner.lock().await;
+        let m = manifest.as_ref().map(|(m, _)| m);
+        for (i, miner) in cpus.iter_mut().enumerate() {
+            let part = slot_keys[i].as_ref().and_then(|k| parts.iter().find(|(p, _)| p == k));
+            let alias = |d: &Device| if i == 0 { d.alias.clone() } else { format!("{}-{}", d.alias, i + 1) };
+            let plan = part.and_then(|(k, _)| device.as_ref().map(|d| make_plan(d, k, alias(d))));
+            if let Some((k, _)) = part {
+                miner.label = format!("CPU·{}", short(k));
+            }
+            // Wird ein Platz frei, obwohl die Kerne rechnen, hat sich die Aufteilung geändert
+            let why = if threads > 0 { "status.split" } else { reason };
+            drive(&core, miner, &mut cpu_lanes[i], part.is_some(), part.map_or(0, |p| p.1), why, m, manifest_error.as_ref(), plan.as_ref()).await;
+        }
+        gpu.label = format!("GPU·{}", short(&gpu_key));
+        let gpu_plan = if gpu_on { device.as_ref().map(|d| make_plan(d, &gpu_key, d.alias.clone())) } else { None };
+        drive(&core, &mut gpu, &mut gpu_lane, gpu_on, 0, gpu_reason, m, manifest_error.as_ref(), gpu_plan.as_ref()).await;
+
+        let hub = &cpus[0];
+        if let Some(e) = network_epoch {
+            hub.with_tally(|t| t.switch(e));
+        }
+        let epoch = hub.tally().epoch;
+        if let (Some(old), Some(new)) = (log_epoch, epoch) {
+            if new > old {
+                hub.new_log_for_epoch(old, new);
+            }
+        }
+        log_epoch = epoch.or(log_epoch);
+
+        // Rechenprozesse beobachten und Zustand je Miner sammeln
+        let mut parts_status = Vec::new();
+        let mut cpu_states = Vec::new();
+        let (mut cpu_threads, mut cpu_rate, mut sols): (u32, Option<f64>, Option<[u32; 3]>) = (0, None, None);
+        let add_sols = |sum: Option<[u32; 3]>, x: Option<[u32; 3]>| match (sum, x) {
+            (a, None) => a,
+            (None, b) => b,
+            (Some(a), Some(b)) => Some([a[0] + b[0], a[1] + b[1], a[2] + b[2]]),
+        };
+        for (i, miner) in cpus.iter_mut().enumerate() {
+            let run = miner.is_running();
+            let pid = if run { miner.pid() } else { None };
+            let workers = load.workers(&miner_dir, pid);
+            for line in cpu_lanes[i].watch.update(pid, &workers, miner.rate(), en) {
+                miner.note(&line);
+            }
+            if run {
+                cpu_threads += miner.threads;
+                cpu_rate = sum_opt(cpu_rate, miner.rate());
+                sols = add_sols(sols, miner.sols());
+                cpu_states.push(cpu_lanes[i].watch.state);
+                parts_status.push(PartStatus {
+                    target: slot_keys[i].clone().unwrap_or_default(),
+                    gpu: false,
+                    threads: miner.threads,
+                    rate: miner.rate(),
+                    state: state_name(cpu_lanes[i].watch.state),
+                });
+            }
+        }
+        let gpu_run = gpu.is_running();
+        let gpu_pid = if gpu_run { gpu.pid() } else { None };
+        let gpu_workers = load.workers(&miner_dir, gpu_pid);
+        for line in gpu_lane.watch.update(gpu_pid, &gpu_workers, gpu.rate(), en) {
+            gpu.note(&line);
+        }
+        let gpu_rate = if gpu_run { gpu.rate() } else { None };
+        if gpu_run {
+            sols = add_sols(sols, gpu.sols());
+            parts_status.push(PartStatus { target: gpu_key.clone(), gpu: true, threads: 0, rate: gpu_rate, state: state_name(gpu_lane.watch.state) });
+        }
+        let cpu_run = cpu_threads > 0;
+        let any = cpu_run || gpu_run;
+        if any {
+            cpus[0].with_tally(|t| t.add_seconds(elapsed));
+        }
+        match awake.set(s.keep_awake && any) {
+            Ok(()) => awake_error_noted = false,
+            // Nur einmal ins Protokoll, nicht alle 5 Sekunden
+            Err(e) if !awake_error_noted => {
+                cpus[0].note(&e);
+                awake_error_noted = true;
+            }
+            Err(_) => {}
+        }
+        if tally_saved.elapsed() > Duration::from_secs(60) {
+            cpus[0].tally().save(&core.dir);
+            tally_saved = std::time::Instant::now();
+        }
+        let running_cpu = cpus.iter().find(|c| c.running_version.is_some());
+        let miner_version = running_cpu
+            .and_then(|c| c.running_version.clone())
+            .or_else(|| gpu.running_version.clone())
+            .or_else(|| cpus.iter().find_map(|c| c.version.clone()))
+            .or_else(|| gpu.version.clone());
+        let status = Status {
+            target: parts_status.first().map(|p| p.target.clone()),
+            running: any,
+            threads: cpu_threads,
+            gpu: gpu_run,
+            reason: work_reason(reason, &cpu_states),
+            gpu_reason: s.gpu.then(|| work_reason(gpu_reason, &[gpu_lane.watch.state])),
+            rate: sum_opt(cpu_rate, gpu_rate),
+            cpu_rate,
+            gpu_rate,
+            sols,
+            epoch_tally: cpus[0].tally(),
+            miner_version,
+            miner_target: manifest.as_ref().map(|(m, _)| m.version.clone()),
+            miner_mandatory: manifest.as_ref().is_some_and(|(m, _)| m.mandatory),
+            miner_updated: cpus.iter().find_map(|c| c.last_update.clone()).or_else(|| gpu.last_update.clone()),
+            error: cpu_lanes
+                .iter()
+                .find_map(|l| l.shown_error())
+                .or_else(|| gpu_lane.shown_error().map(|e| tr(en, format!("Grafikkarte: {e}"), format!("Graphics card: {e}")))),
+            idle_seconds: idle,
+            on_battery: battery,
+            other_load: other,
+            parts: parts_status,
+        };
+        drop(gpu);
+        drop(cpus);
+        *core.status.lock().unwrap() = status.clone();
+        on_status(&status);
+    }
+}
+
+/// Auszahlungs-Takt: alle 10 Minuten Eingänge auf der eigenen Adresse erfassen.
+/// `on_payout` bekommt die Menge eines neuen Eingangs.
+pub async fn payout_loop(core: std::sync::Arc<Core>, on_payout: impl Fn(u128) + Send + 'static) {
+    loop {
+        let s = core.settings();
+        // Eingänge auf der eigenen Adresse erfassen (auch wenn nur ein Teil der Zeit für mich gerechnet wird)
+        if let Some(addr) = s.address.clone() {
+            if let Ok((total, tick)) = core.api.incoming_amount(&s.rpc_url, &addr).await {
+                let new = core.ledger.lock().unwrap().observe(&addr, total);
+                if let Some(amount) = new {
+                    let at = chrono::Utc::now().timestamp();
+                    let price = core.api.get(&s.server_url, "/v1/price").await.ok().filter(|v| v["usd"].is_number());
+                    let entry = Payout {
+                        at,
+                        amount,
+                        tick,
+                        usd_per_qubic: price.as_ref().and_then(|v| v["usd"].as_f64()),
+                        eur_per_qubic: price.as_ref().and_then(|v| v["eur"].as_f64()),
+                        price_source: price.as_ref().map(|v| format!("{}; {}", v["sources"]["usd"].as_str().unwrap_or("?"), v["sources"]["eur"].as_str().unwrap_or("?"))),
+                        price_missing: price.is_none(),
+                    };
+                    core.ledger.lock().unwrap().entries.push(entry);
+                    on_payout(amount);
+                }
+                let _ = core.ledger.lock().unwrap().save(&core.dir);
+            }
+            // Fehlende Kurse nachtragen (z. B. wenn der Server kurz nicht erreichbar war)
+            let missing: Vec<(usize, i64)> = core.ledger.lock().unwrap().entries.iter().enumerate().filter(|(_, e)| e.price_missing).map(|(i, e)| (i, e.at)).collect();
+            for (i, at) in missing {
+                if let Ok(v) = core.api.get(&s.server_url, &format!("/v1/price/at?t={at}")).await {
+                    if let Some(usd) = v["usd"].as_f64() {
+                        let mut l = core.ledger.lock().unwrap();
+                        let e = &mut l.entries[i];
+                        e.usd_per_qubic = Some(usd);
+                        e.eur_per_qubic = v["eur"].as_f64();
+                        e.price_source = Some(format!("{} (nachgetragen)", v["sources"]["usd"].as_str().unwrap_or("?")));
+                        e.price_missing = false;
+                        let _ = l.save(&core.dir);
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(600)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn work_watch_reports_only_changes() {
+        let w = |pid: u32| (pid, "qli-worker-AVX2".to_string());
+        let mut ww = WorkWatch::default();
+        // Start: 0 it/s, noch kein Rechenprozess, das ist kein Fehler
+        assert!(ww.update(Some(1), &[], Some(0.0), false).is_empty());
+        let l = ww.update(Some(1), &[w(10)], Some(0.0), false);
+        assert_eq!(l, vec!["Rechenprozess gestartet: qli-worker-AVX2 (PID 10)".to_string()]);
+        assert!(ww.update(Some(1), &[w(10)], Some(0.0), false).is_empty());
+        let l = ww.update(Some(1), &[w(10)], Some(0.0), false);
+        assert!(l[0].starts_with("Keine Arbeit vom Pool: 1 Rechenprozess"), "{l:?}");
+        assert_eq!(ww.state, Some(monitor::WorkState::WaitingForPool));
+        // bleibt es so, kommt nichts weiter ins Protokoll
+        assert!(ww.update(Some(1), &[w(10)], Some(0.0), false).is_empty());
+        // Arbeit kommt (erst nach drei Messungen gültig)
+        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), false).is_empty());
+        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), false).is_empty());
+        assert_eq!(ww.update(Some(1), &[w(10)], Some(2611.0), false), vec!["Pool schickt Arbeit: 2611 it/s, 1 Rechenprozess(e)".to_string()]);
+        // Rechenprozess endet und wird vom Client neu gestartet
+        let l = ww.update(Some(1), &[w(11)], Some(2611.0), false);
+        assert_eq!(l.len(), 2);
+        assert!(l[1].starts_with("Rechenprozess beendet: qli-worker-AVX2 (PID 10)"));
+        // Miner angehalten: still zurücksetzen
+        assert!(ww.update(None, &[], None, false).is_empty());
+        assert_eq!(ww.state, None);
+    }
+
+    #[test]
+    fn manifest_interval_shorter_around_epoch_change() {
+        use chrono::TimeZone;
+        let at = |s: &str| chrono::Utc.from_utc_datetime(&chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap());
+        assert_eq!(super::manifest_interval(at("2026-11-18 07:59")), Duration::from_secs(3600)); // Mittwoch früh
+        assert_eq!(super::manifest_interval(at("2026-11-18 10:08")), Duration::from_secs(600)); // vor dem Wechsel
+        assert_eq!(super::manifest_interval(at("2026-11-18 23:59")), Duration::from_secs(600));
+        assert_eq!(super::manifest_interval(at("2026-11-19 10:00")), Duration::from_secs(3600)); // Donnerstag
+    }
+
+    use super::*;
+
+    #[test]
+    fn pause_buttons_and_main_switch() {
+        let dir = std::env::temp_dir().join(format!("ah-pause-{}", rand::random::<u32>()));
+        let core = Core::load(dir.clone(), Settings::default);
+        let s = core.set_paused("gpu", true).unwrap();
+        assert!(s.gpu_paused && !s.cpu_paused && s.enabled);
+        assert!(core.set_paused("x", true).is_err());
+        // Hauptschalter aus, dann „Weiter“ nur für die Kerne: Kerne rechnen, Grafikkarte bleibt pausiert
+        core.set_enabled(false).unwrap();
+        let s = core.set_paused("cpu", false).unwrap();
+        assert!(s.enabled && !s.cpu_paused && s.gpu_paused);
+        // Hauptschalter ein hebt alle Pausen auf
+        core.set_paused("cpu", true).unwrap();
+        core.set_enabled(true).unwrap();
+        let s = core.settings();
+        assert!(!s.cpu_paused && !s.gpu_paused);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn recipients_keep_their_miner() {
+        let mut slots: Vec<Option<String>> = vec![None; 4];
+        let p = |v: &[(&str, u32)]| v.iter().map(|(k, c)| (k.to_string(), *c)).collect::<Vec<_>>();
+        assign_slots(&mut slots, &p(&[("self", 7), ("a", 2), ("developer", 1)]), "self");
+        assert_eq!(slots, vec![Some("self".into()), Some("a".into()), Some("developer".into()), None]);
+        // Projekt b kommt dazu: die anderen behalten ihren Platz (kein Neustart)
+        assign_slots(&mut slots, &p(&[("self", 5), ("a", 2), ("b", 2), ("developer", 1)]), "self");
+        assert_eq!(slots, vec![Some("self".into()), Some("a".into()), Some("developer".into()), Some("b".into())]);
+        // a fällt weg: Platz wird frei, b und der Entwickler bleiben
+        assign_slots(&mut slots, &p(&[("self", 7), ("b", 2), ("developer", 1)]), "self");
+        assert_eq!(slots, vec![Some("self".into()), None, Some("developer".into()), Some("b".into())]);
+        // Kerne ruhen: alle Plätze frei
+        assign_slots(&mut slots, &[], "self");
+        assert!(slots.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn support_dev_checkbox_maps_to_cores() {
+        let mut s = Settings { threads: 8, ..Default::default() };
+        set_support_dev(&mut s, true);
+        assert_eq!((s.dev_cores, s.dev_manual), (1, false));
+        set_support_dev(&mut s, false);
+        assert_eq!((s.dev_cores, s.dev_manual), (0, true));
+        let mut small = Settings { threads: 4, ..Default::default() };
+        set_support_dev(&mut small, true);
+        assert_eq!(small.dev_cores, 0, "unter 6 Kernen ab Werk keiner");
+        assert!(small.dev_ask);
+    }
+
+    #[test]
+    fn work_reason_over_several_miners() {
+        use monitor::WorkState::*;
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), Some(Working)]), "status.running");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None]), "status.waiting_pool");
+        assert_eq!(work_reason("status.high_load", &[]), "status.high_load");
+    }
+
+    #[test]
+    fn rates_add_up() {
+        assert_eq!(sum_opt(None, None), None);
+        assert_eq!(sum_opt(Some(10.0), None), Some(10.0));
+        assert_eq!(sum_opt(Some(10.0), Some(5.0)), Some(15.0));
+    }
+
+    #[test]
+    fn changes_from_the_console_are_picked_up() {
+        let dir = std::env::temp_dir().join(format!("ah-engine-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let core = Core::load(dir.clone(), Settings::server_profile);
+        core.store_settings(core.settings()).unwrap();
+        assert!(core.settings().enabled && core.device().is_none());
+        // Zweiter Prozess (Konsole) schreibt Einstellungen und Anmeldung
+        std::thread::sleep(Duration::from_millis(20));
+        let mut s = Settings::load(&dir);
+        s.enabled = false;
+        s.save(&dir).unwrap();
+        let d = Device { device_id: "d1".into(), alias: "a".into(), payout_address: "B".repeat(60), is_owner: true };
+        std::fs::write(dir.join("device.json"), serde_json::to_vec(&d).unwrap()).unwrap();
+        // Ältere Dateisysteme speichern die Zeit grob: notfalls Zeitstempel künstlich verschieben
+        if mtime(&dir) == *core.settings_mtime.lock().unwrap() {
+            *core.settings_mtime.lock().unwrap() = None;
+        }
+        core.reload_settings_if_changed();
+        assert!(!core.settings().enabled);
+        assert_eq!(core.device().map(|d| d.device_id), Some("d1".into()));
+    }
+}

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qubic@home</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="layout" hidden>
+  <nav class="side" aria-label="Menu">
+    <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="#3DDC97" stroke-width="2"/><circle cx="14" cy="14" r="4" fill="#3DDC97"/><circle cx="7" cy="9" r="2" fill="#3DDC97"/><circle cx="21" cy="10" r="2" fill="#3DDC97"/><circle cx="18" cy="21" r="2" fill="#3DDC97"/></svg><span>Qubic@home</span></div>
+    <button class="nav active" data-view="start" data-i18n="nav.start"></button>
+    <button id="nav-neural" class="nav" data-view="neural" data-i18n="nav.neural"></button>
+    <button class="nav" data-view="map" data-i18n="nav.map"></button>
+    <button class="nav" data-view="ranking" data-i18n="nav.ranking"></button>
+    <button class="nav" data-view="servers" data-i18n="nav.servers"></button>
+    <button class="nav" data-view="payouts" data-i18n="nav.payouts"></button>
+    <button class="nav" data-view="settings" data-i18n="nav.settings"></button>
+    <div class="teambox"><span data-i18n="team"></span><strong id="team-name"></strong></div>
+    <div id="nav-version" class="navversion"></div>
+    <button id="nav-update" type="button" class="link small navupdate" data-i18n-title="update.open" hidden></button>
+    <div class="langswitch" role="group" aria-label="Sprache / Language">
+      <button type="button" data-lang="de" lang="de">Deutsch</button><button type="button" data-lang="en" lang="en">English</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Start -->
+    <section id="view-start" class="view">
+      <div class="row">
+        <div class="pill"><span id="dot" class="dot"></span><strong id="status-text"></strong><span id="status-detail" class="muted"></span></div>
+        <button id="start-update" type="button" class="badge" data-i18n-title="update.show_info" hidden></button>
+        <span id="demo-badge" class="badge" data-i18n="demo" hidden></span>
+        <button id="toggle-cpu" class="btn"></button>
+        <button id="toggle-gpu" class="btn" hidden></button>
+      </div>
+      <div id="error" class="alert" hidden></div>
+      <div id="miner-note" class="card warn miner-note" hidden></div>
+      <div class="tiles">
+        <div class="card tile"><div class="label"><span data-i18n="start.cores"></span></div><div class="big" id="v-cores">–</div></div>
+        <div class="card tile"><div class="label"><span data-i18n="start.rate"></span></div>
+          <div class="valrow"><div class="big" id="v-rate">–</div><svg id="rate-spark" class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><polyline points=""/></svg></div><div class="muted tiny" id="v-rate-note"></div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="start.sols"></span><span class="info" data-i18n-tip="tip.sols" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="v-sols">–</div><div class="muted tiny" id="v-sols-note"></div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="start.epoch"></span><span class="info" data-i18n-tip="tip.epoch" tabindex="0" role="img" aria-label="">i</span></div>
+          <div class="valrow"><div class="big" id="v-epoch">–</div><span class="muted tiny" id="v-epoch-left"></span></div>
+          <div class="bar" aria-hidden="true"><span id="epoch-fill"></span></div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="start.price"></span><span class="info" data-i18n-tip="tip.price" tabindex="0" role="img" aria-label="">i</span></div><div class="big lines" id="v-price">–</div></div>
+      </div>
+      <section class="task" id="task-card" hidden>
+        <div class="taskhead">
+          <h2><span id="task-title"></span> <span class="info" id="task-info" tabindex="0" role="img">i</span></h2>
+        </div>
+        <div id="task-tiles" class="tiles"></div>
+      </section>
+      <div class="card" id="live-card">
+        <div class="between"><div class="label" data-i18n="live.title"></div><span class="live-tools"><span id="live-state" class="muted small"></span><button id="open-console" class="btn" data-i18n="live.console"></button></span></div>
+        <!-- Links das Protokoll, rechts die Neuronen-Animation (Klick: groß auf eigener Seite) -->
+        <div class="live-split">
+          <div id="live-log" class="live-log"><div class="live-clip"><div id="live-lines" class="live-lines"></div></div><p id="live-empty" class="muted small live-empty" hidden></p></div>
+          <button id="viz-open" class="viz-box" type="button" data-i18n-title="viz.open"><canvas id="viz-home" class="viz-neural" aria-hidden="true"></canvas><canvas id="brain-home" class="viz-brain" aria-hidden="true"></canvas><span id="viz-legend-home" class="viz-legend"></span><span class="viz-hint small" data-i18n="viz.open"></span></button>
+        </div>
+        <p id="console-msg" class="muted small" hidden></p>
+      </div>
+      <div class="card" id="fleet-card" hidden>
+        <div class="between"><div class="label" data-i18n="fleet.title"></div><button id="fleet-open" class="btn" data-i18n="fleet.open"></button></div>
+        <table class="table compact"><thead><tr><th data-i18n="srv.col_name"></th><th data-i18n="srv.col_state"></th><th class="num" data-i18n="srv.col_cores"></th><th class="num" data-i18n="srv.col_rate"></th></tr></thead><tbody id="fleet-body"></tbody></table>
+      </div>
+      <div class="card tile" id="mode-card"><div class="label between"><span id="mode-label"></span><span class="info" data-i18n-tip="start.payout_note" tabindex="0" role="img" aria-label="">i</span></div><div id="mode-value" class="big"></div><div id="target-now" class="small parts-now"></div></div>
+    </section>
+
+    <!-- Neuronen oder Gehirn (Wahl unter Einstellungen › Info): Animation groß, Werte unten links -->
+    <section id="view-neural" class="view" hidden>
+      <div class="row"><h1 id="viz-title" data-i18n="viz.title"></h1><span id="viz-tip" class="info" data-i18n-tip="viz.tip" tabindex="0" role="img" aria-label="">i</span>
+        <button id="viz-credit" class="link small viz-credit" type="button" data-i18n="viz.credit"></button>
+        <!-- Stufe der Animation, gilt auch für die Startseite -->
+        <div class="tabs push-right" role="group" data-i18n-aria="viz.mode">
+          <button class="tab" type="button" data-vizmode="live" data-i18n="viz.mode_live" data-i18n-title="viz.mode_live_tip"></button>
+          <button class="tab" type="button" data-vizmode="calm" data-i18n="viz.mode_calm" data-i18n-title="viz.mode_calm_tip"></button>
+          <button class="tab" type="button" data-vizmode="still" data-i18n="viz.mode_still" data-i18n-title="viz.mode_still_tip"></button>
+        </div>
+      </div>
+      <div class="card viz-card"><canvas id="viz-full" class="viz-neural" aria-hidden="true"></canvas><canvas id="brain-full" class="viz-brain" aria-hidden="true"></canvas><div id="viz-legend" class="viz-legend"></div></div>
+    </section>
+
+    <!-- Weltkarte -->
+    <section id="view-map" class="view" hidden>
+      <div class="row"><h1 data-i18n="map.title"></h1><span id="demo-map" class="badge" data-i18n="demo" hidden></span></div>
+      <div class="split">
+        <div class="card mapcard">
+          <svg id="worldmap" role="img" aria-label="Weltkarte"></svg>
+          <div class="map-privacy-row"><span class="muted small" data-i18n="map.privacy_short"></span><span class="info" data-i18n-tip="map.privacy" tabindex="0" role="img" aria-label="">i</span><button class="link small push-right" data-server-tab="weltkarte" data-i18n="map.on_server"></button></div>
+        </div>
+        <aside class="stack">
+          <div class="card tile"><div class="label" data-i18n="map.active"></div><div class="big accent" id="m-active">–</div></div>
+          <div class="card tile"><div class="label between"><span data-i18n="map.network"></span><span class="info" data-i18n-tip="map.network_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-network">–</div></div>
+          <div class="card tile"><div class="label" data-i18n="map.countries"></div><table class="table compact"><tbody id="m-countries"></tbody></table></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Rangliste -->
+    <section id="view-ranking" class="view" hidden>
+      <div class="row"><h1><span data-i18n="rank.title"></span> · <span id="r-epoch"></span></h1><span id="demo-rank" class="badge" data-i18n="demo" hidden></span></div>
+      <div class="tabs"><button class="tab active" data-by="person" data-i18n="rank.persons"></button><button class="tab" data-by="team" data-i18n="rank.teams"></button><span class="info tip-left push-right" data-i18n-tip="rank.note" tabindex="0" role="img" aria-label="">i</span></div>
+      <table class="table"><thead id="r-head"></thead><tbody id="r-body"></tbody></table>
+      <div class="server-link-row"><button id="r-server" class="link small" data-server-tab="rangliste" data-i18n="rank.on_server"></button></div>
+    </section>
+
+    <!-- Meine Rechner (gemietete Server) -->
+    <section id="view-servers" class="view" hidden>
+      <div class="row"><h1 data-i18n="srv.title"></h1><span class="info" data-i18n-tip="srv.intro" tabindex="0" role="img" aria-label="">i</span><button id="srv-add" class="btn" data-i18n="srv.add"></button></div>
+      <div class="tiles tiles-4">
+        <div class="card tile"><div class="label" data-i18n="srv.total"></div><div class="big" id="srv-total">–</div></div>
+        <div class="card tile"><div class="label" data-i18n="srv.running"></div><div class="big accent" id="srv-running">–</div></div>
+        <div class="card tile"><div class="label" data-i18n="srv.rate"></div><div class="big" id="srv-rate">–</div></div>
+        <div class="card tile"><div class="label" data-i18n="srv.cores"></div><div class="big" id="srv-cores">–</div></div>
+      </div>
+      <table class="table clickable">
+        <thead><tr><th class="center" data-i18n="srv.col_follow"></th><th data-i18n="srv.col_name"></th><th data-i18n="srv.col_host"></th><th data-i18n="srv.col_state"></th><th class="num" data-i18n="srv.col_cores"></th><th class="num" data-i18n="srv.col_rate"></th><th data-i18n="srv.col_for"></th></tr></thead>
+        <tbody id="srv-body"></tbody>
+      </table>
+      <!-- Einstellungen eines anderen Rechners: gleiche Tabs wie bei „Einstellungen“, eigene Farbe (.card.detail) -->
+      <div id="srv-detail" class="card form detail" hidden>
+        <div class="between"><h2 id="d-title"></h2><button id="d-close" class="btn" data-i18n="btn.close"></button></div>
+        <p id="d-info" class="muted small"></p>
+        <div id="d-error" class="alert" hidden></div>
+        <div id="d-body" class="form">
+          <div class="between"><span><span id="d-dot" class="dot"></span> <strong id="d-state"></strong></span><button id="d-toggle" class="btn"></button></div>
+          <div class="tabs" role="tablist">
+            <button class="tab active" role="tab" data-dtab="compute" data-i18n="stab.compute"></button>
+            <button class="tab" role="tab" data-dtab="recipients" data-i18n="stab.recipients"></button>
+            <button class="tab" role="tab" data-dtab="info" data-i18n="stab.info"></button>
+          </div>
+
+          <!-- Tab: Wie viel und wann -->
+          <div class="dtab-panel" data-dtab="compute">
+            <div class="cols">
+              <div class="card form">
+                <h2 data-i18n="set.how_much"></h2>
+                <label class="between"><span data-i18n="set.cores"></span><strong id="d-cores-val"></strong></label>
+                <input id="d-threads" type="range" min="1" max="2">
+                <div id="d-gpu-row" hidden>
+                  <hr>
+                  <label class="check"><input id="d-gpu" type="checkbox"><span data-i18n="set.gpu"></span><span class="info" data-i18n-tip="tip.gpu" tabindex="0" role="img" aria-label="">i</span></label>
+                  <p id="d-gpu-found" class="muted small indent"></p>
+                </div>
+              </div>
+              <div class="card form">
+                <h2 data-i18n="set.when"></h2>
+                <label id="d-when-idle" class="check"><input type="radio" name="d-when" value="idle"><span data-i18n="srv.when_idle"></span></label>
+                <label class="check"><input type="radio" name="d-when" value="always"><span data-i18n="set.always"></span></label>
+                <label class="check"><input type="radio" name="d-when" value="schedule"><span data-i18n="set.schedule"></span></label>
+                <div class="between indent"><span data-i18n="set.from"></span><input id="d-from" type="time"><span data-i18n="set.to"></span><input id="d-to" type="time"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Für wen -->
+          <div class="dtab-panel" data-dtab="recipients" hidden>
+            <div class="card form">
+              <h2 data-i18n="set.mode"></h2>
+              <div id="d-for" class="big small"></div>
+              <p id="d-differs" class="warntext small" hidden></p>
+              <label class="check"><input id="d-follow" type="checkbox"><span><strong data-i18n="srv.follow"></strong></span><span class="info" data-i18n-tip="srv.follow_hint" tabindex="0" role="img" aria-label="">i</span></label>
+              <div class="between"><button id="d-like-pc" class="btn" data-i18n="srv.like_pc"></button><span class="info" data-i18n-tip="srv.like_pc_hint" tabindex="0" role="img" aria-label="">i</span></div>
+              <hr>
+              <div class="split-row"><span class="between tight"><strong data-i18n="dev.title"></strong><span class="info" data-i18n-tip="srv.dev_hint" tabindex="0" role="img" aria-label="">i</span></span><input id="d-dev-cores" type="number" min="0" step="1" class="num"><span></span></div>
+            </div>
+          </div>
+
+          <!-- Tab: Info -->
+          <div class="dtab-panel" data-dtab="info" hidden>
+            <div class="card form">
+              <h2 data-i18n="srv.name"></h2>
+              <div class="between"><input id="d-name" type="text" maxlength="40"><button id="d-rename" class="btn" data-i18n="btn.save"></button></div>
+              <hr>
+              <div class="between"><span id="d-miner" class="small"></span><button id="d-miner-check" class="btn" data-i18n="miner.check"></button></div>
+              <details><summary data-i18n="set.log"></summary><pre id="d-log"></pre></details>
+            </div>
+          </div>
+
+          <p id="d-msg" class="accent small" hidden></p>
+          <div id="d-save-bar" class="between"><button id="d-apply-all" class="btn" data-i18n="srv.apply_all"></button><button id="d-save" class="btn" data-i18n="btn.save"></button></div>
+        </div>
+        <hr>
+        <div class="between"><span id="d-remove-hint" class="muted small" data-i18n="srv.remove_hint"></span><button id="d-remove" class="btn danger" data-i18n="srv.remove"></button></div>
+      </div>
+          <!-- Dieser PC: von einem anderen PC im eigenen Netzwerk steuern lassen -->
+      <div id="host-card" class="card form">
+        <div class="between tight"><h2 data-i18n="host.title"></h2><span class="info" data-i18n-tip="host.intro" tabindex="0" role="img" aria-label="">i</span></div>
+        <label class="check"><input id="h-enabled" type="checkbox"><span data-i18n="host.enable"></span></label>
+        <p id="h-error" class="alert" hidden></p>
+        <div class="between"><span id="h-info" class="muted small"></span><button id="h-pair" class="btn" data-i18n="host.show_code"></button></div>
+        <div id="h-owners-box" hidden>
+          <h3 data-i18n="host.owners"></h3>
+          <table class="table compact"><tbody id="h-owners"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Auszahlungen -->
+    <section id="view-payouts" class="view" hidden>
+      <div class="row"><h1 data-i18n="pay.title"></h1><button id="export" class="btn" data-i18n="pay.export"></button></div>
+      <p id="pay-saved" class="muted small" hidden></p>
+      <div id="pay-tiles" class="tiles tiles-4"></div>
+      <div id="pay-de" class="card warn" hidden><div data-i18n="pay.de_warn"></div></div>
+      <div class="card pay-break" id="pay-break" hidden>
+        <div class="between">
+          <div class="label"><span data-i18n="pay.by_month"></span> <span class="info" data-i18n-tip="pay.by_month_tip" tabindex="0" role="img" aria-label="">i</span></div>
+          <div id="pay-years" class="chips" role="group"></div>
+        </div>
+        <div id="pay-chart" class="paychart" role="img"></div>
+        <table class="table compact"><thead><tr><th data-i18n="pay.month"></th><th class="num" data-i18n="pay.count"></th><th class="num" data-i18n="pay.amount"></th><th class="num" data-i18n="pay.eur"></th><th class="num" data-i18n="pay.usd"></th></tr></thead><tbody id="pay-months"></tbody></table>
+      </div>
+      <div class="label pay-all"><span data-i18n="pay.all"></span> <span class="info" id="pay-note-info" tabindex="0" role="img" aria-label="">i</span></div>
+      <table class="table"><thead><tr><th data-i18n="pay.date"></th><th data-i18n="pay.amount"></th><th data-i18n="pay.eur"></th><th data-i18n="pay.usd"></th></tr></thead><tbody id="pay-body"></tbody></table>
+    </section>
+
+    <!-- Einstellungen -->
+    <section id="view-settings" class="view" hidden>
+      <h1 data-i18n="set.title"></h1>
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-stab="compute" data-i18n="stab.compute"></button>
+        <button class="tab" role="tab" data-stab="recipients" data-i18n="stab.recipients"></button>
+        <button class="tab" role="tab" data-stab="profile" data-i18n="stab.profile"></button>
+        <button class="tab" role="tab" data-stab="server" data-i18n="stab.server"></button>
+        <button class="tab" role="tab" data-stab="info" data-i18n="stab.info"></button>
+      </div>
+
+      <!-- Tab: Wie viel und wann -->
+      <div class="stab-panel" data-stab="compute">
+        <div class="cols">
+          <div class="card form">
+            <h2 data-i18n="set.how_much"></h2>
+            <label class="between"><span data-i18n="set.cores"></span><strong id="cores-val"></strong></label>
+            <input id="s-threads" type="range" min="1" max="2">
+            <hr>
+            <label class="check"><input id="s-gpu" type="checkbox"><span data-i18n="set.gpu"></span><span class="info" data-i18n-tip="tip.gpu" tabindex="0" role="img" aria-label="">i</span></label>
+            <p id="s-gpu-found" class="muted small indent"></p>
+            <label class="check indent"><input id="s-gpu-idle" type="checkbox"><span data-i18n="set.gpu_idle"></span><span class="info" data-i18n-tip="tip.gpu_idle" tabindex="0" role="img" aria-label="">i</span></label>
+            <label class="check indent"><input id="s-gpu-fullscreen" type="checkbox"><span data-i18n="set.gpu_fullscreen"></span><span class="info" data-i18n-tip="tip.gpu_fullscreen" tabindex="0" role="img" aria-label="">i</span></label>
+            <label class="between indent"><span data-i18n="set.gpu_wait"></span><div class="between tight"><input id="s-gpu-wait" type="number" min="1" max="120" class="num"><span class="info" data-i18n-tip="tip.gpu_wait" tabindex="0" role="img" aria-label="">i</span></div></label>
+          </div>
+          <div class="card form">
+            <h2 data-i18n="set.when"></h2>
+            <label class="check"><input type="radio" name="when" value="idle"><span data-i18n="set.idle"></span></label>
+            <label class="between indent"><span data-i18n="set.idle_minutes"></span><input id="s-idle" type="number" min="1" max="120" class="num"></label>
+            <label class="check"><input type="radio" name="when" value="always"><span data-i18n="set.always"></span></label>
+            <label class="check"><input type="radio" name="when" value="schedule"><span data-i18n="set.schedule"></span></label>
+            <div class="between indent"><span data-i18n="set.from"></span><input id="s-from" type="time"><span data-i18n="set.to"></span><input id="s-to" type="time"></div>
+            <hr>
+            <label class="check"><input id="s-battery" type="checkbox"><span data-i18n="set.battery"></span></label>
+            <label class="check"><input id="s-load" type="checkbox"><span data-i18n="set.load"></span></label>
+            <label class="between indent"><span data-i18n="set.threshold"></span><div class="between tight"><input id="s-threshold" type="number" min="30" max="100" class="num"><span class="info" data-i18n-tip="tip.threshold_load" tabindex="0" role="img" aria-label="">i</span></div></label>
+            <label class="check"><input id="s-awake" type="checkbox"><span data-i18n="set.keep_awake"></span><span class="info" data-i18n-tip="tip.keep_awake" tabindex="0" role="img" aria-label="">i</span></label>
+            <label class="check"><input id="s-autostart" type="checkbox"><span data-i18n="set.autostart"></span></label>
+            <label class="check indent"><input id="s-autostart-show" type="checkbox"><span data-i18n="set.autostart_show"></span><span class="info" data-i18n-tip="tip.autostart_show" tabindex="0" role="img" aria-label="">i</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Für wen -->
+      <div class="stab-panel" data-stab="recipients" hidden>
+        <div class="card form">
+          <h2 data-i18n="set.mode"></h2>
+          <div class="between"><span id="s-mode"></span><button id="change-mode" class="btn" data-i18n="set.change_mode"></button></div>
+          <div class="between"><h3 data-i18n="split.title"></h3><span class="info" data-i18n-tip="split.hint" tabindex="0" role="img" aria-label="">i</span></div>
+          <p id="split-free" class="muted small"></p>
+          <!-- Erste Zeile: gewählter Empfänger mit dem Rest; darunter bis zu 2 weitere mit fester Kernzahl -->
+          <div id="split-rows" class="split-rows"></div>
+          <div class="between"><button id="split-add" class="btn" data-i18n="split.add"></button><span id="split-sum" class="small"></span></div>
+          <div id="split-own" hidden><label for="split-address" data-i18n="split.own_address"></label><input id="split-address" type="text" maxlength="60" autocomplete="off" spellcheck="false"></div>
+          <hr>
+          <!-- Entwickler: eigene Kerne, werden beim Verteilen nicht weggenommen -->
+          <div class="split-row"><strong data-i18n="dev.title"></strong><input id="s-dev-cores" type="number" min="0" step="1" class="num"><span></span></div>
+          <p class="muted small" data-i18n="dev.thanks"></p>
+          <p id="dev-note" class="muted small"></p>
+          <div id="gpu-for-row" hidden>
+            <hr>
+            <div class="between"><span class="between tight"><span data-i18n="split.gpu_for"></span><span class="info" data-i18n-tip="split.gpu_hint" tabindex="0" role="img" aria-label="">i</span></span><select id="s-gpu-target"></select></div>
+          </div>
+          <p id="split-error" class="alert" hidden></p>
+          <hr>
+          <div class="between"><h3 data-i18n="sync.title"></h3><span class="info" data-i18n-tip="sync.text" tabindex="0" role="img" aria-label="">i</span></div>
+          <div id="sync-row" class="between"><span id="sync-info" class="small"></span><button id="sync-open" class="btn" data-i18n="sync.open"></button></div>
+          <p id="sync-msg" class="small" hidden></p>
+          <p class="warntext" data-i18n="set.seed_warn"></p>
+        </div>
+      </div>
+
+      <!-- Tab: Name, Team und Karte -->
+      <div class="stab-panel" data-stab="profile" hidden>
+        <div class="cols">
+          <div class="card form">
+            <h2 data-i18n="set.profile"></h2>
+            <p id="not-owner" class="muted small" data-i18n="set.not_owner" hidden></p>
+            <label for="p-name" data-i18n="set.name"></label><input id="p-name" type="text" maxlength="24">
+            <label for="p-team-pick" data-i18n="set.team_name"></label><select id="p-team-pick"></select>
+            <div id="p-team-new" hidden><label for="p-team" data-i18n="set.team_new_name"></label><input id="p-team" type="text" maxlength="32" autocomplete="off"></div>
+            <div class="between tight"><span class="muted small" data-i18n="set.team_hint_short"></span><span class="info" data-i18n-tip="set.team_hint" tabindex="0" role="img" aria-label="">i</span></div>
+            <label for="p-country" data-i18n="set.country"></label><select id="p-country"></select>
+            <label class="check"><input id="p-map" type="checkbox"><span data-i18n="set.on_map"></span><span class="info" data-i18n-tip="set.on_map_hint" tabindex="0" role="img" aria-label="">i</span></label>
+          </div>
+          <div class="card form">
+            <h2 data-i18n="set.transfer"></h2>
+            <div class="between"><button id="make-code" class="btn" data-i18n="set.make_code"></button><strong id="code-out"></strong></div>
+            <div class="between"><input id="claim-code" type="text" maxlength="9" placeholder="ABCD-1234"><button id="claim" class="btn" data-i18n="set.claim"></button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Servereinstellungen -->
+      <div class="stab-panel" data-stab="server" hidden>
+        <div class="card form">
+          <h2 data-i18n="set.general"></h2>
+          <div class="between tight"><label for="s-server" data-i18n="set.server"></label><span class="info" data-i18n-tip="set.server_hint" tabindex="0" role="img" aria-label="">i</span></div><input id="s-server" type="url">
+          <details><summary data-i18n="set.log"></summary><pre id="log"></pre></details>
+        </div>
+      </div>
+
+      <!-- Tab: Info -->
+      <div class="stab-panel" data-stab="info" hidden>
+        <div class="card form">
+          <h2 data-i18n="set.about"></h2>
+          <div class="between"><span data-i18n="set.version"></span><strong id="app-version">–</strong></div>
+          <div class="between"><span data-i18n="update.latest"></span><span class="between tight"><strong id="app-latest" class="small">–</strong><button id="app-download" class="btn" data-i18n="update.download" hidden></button></span></div>
+          <div class="between"><span id="app-update-msg" class="muted small"></span><button id="app-update-check" class="btn" data-i18n="miner.check"></button></div>
+          <hr>
+          <div class="between"><span data-i18n="info.miner"></span><strong id="info-miner">–</strong></div>
+          <div class="between"><span data-i18n="info.miner_latest"></span><strong id="info-miner-latest" class="small">–</strong></div>
+          <div class="between"><span id="info-miner-msg" class="muted small"></span><button id="info-miner-check" class="btn" data-i18n="miner.check"></button></div>
+          <hr>
+          <div class="between"><span data-i18n="info.server"></span><button id="info-server" class="link small" data-server-tab="" data-i18n-title="info.server_open">–</button></div>
+          <div class="between"><span data-i18n="info.server_state"></span><strong id="info-server-state">–</strong></div>
+          <div class="between"><span data-i18n="info.cpu"></span><strong id="info-cpu">–</strong></div>
+          <div class="between"><span data-i18n="info.gpu"></span><strong id="info-gpu">–</strong></div>
+          <hr>
+          <!-- Welche Animation Startseite und Seite „Neuronen“ zeigen; gilt sofort, ohne Speichern -->
+          <div class="between"><span class="between tight"><span data-i18n="set.vizstyle"></span><span class="info" data-i18n-tip="set.vizstyle_tip" tabindex="0" role="img" aria-label="">i</span></span>
+            <div class="tabs" role="group" data-i18n-aria="set.vizstyle">
+              <button class="tab" type="button" data-vizstyle="neural" data-i18n="set.vizstyle_neural"></button>
+              <button class="tab" type="button" data-vizstyle="brain" data-i18n="set.vizstyle_brain"></button>
+            </div></div>
+          <hr>
+          <div class="between"><span class="between tight"><span id="project-url" class="small muted"></span><span class="info" data-i18n-tip="set.project_text" tabindex="0" role="img" aria-label="">i</span></span>
+            <button id="open-project" class="btn" type="button" data-i18n="set.open_project"></button></div>
+        </div>
+        <!-- Haftungsausschluss und Herkunft der Daten, die die App anzeigt -->
+        <div class="card form">
+          <h2 data-i18n="legal.title"></h2>
+          <p class="small" data-i18n="legal.beta"></p>
+          <p class="small" data-i18n="legal.sources"></p>
+          <ul class="sources small">
+            <li data-i18n="legal.src_server"></li>
+            <li data-i18n="legal.src_rpc"></li>
+            <li data-i18n="legal.src_report"></li>
+            <li data-i18n="legal.src_ecb"></li>
+            <li data-i18n="legal.src_qli"></li>
+            <li data-i18n="legal.src_github"></li>
+            <li data-i18n="legal.src_map"></li>
+          </ul>
+          <p class="muted small" data-i18n="legal.noguarantee"></p>
+        </div>
+        <!-- Persönliches Token für qubic.li (freiwillig). Eigene Schaltflächen, nicht über „Speichern“: Das Token liegt
+             nicht in den Einstellungen und geht nie an die Oberfläche zurück. -->
+        <div class="card form">
+          <div class="between tight"><h2 data-i18n="token.title"></h2><span class="info" data-i18n-tip="token.tip" tabindex="0" role="img" aria-label="">i</span></div>
+          <div class="between"><span data-i18n="token.state"></span><strong id="token-state">–</strong></div>
+          <div class="between"><span class="small"><span data-i18n="token.register"></span> <span class="muted">platform.qubic.li</span></span><button id="open-qubic-li" class="btn" type="button" data-i18n="token.open_register"></button></div>
+          <label for="token-input" data-i18n="token.field"></label>
+          <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+          <div class="between"><span id="token-msg" class="small"></span><span class="between tight"><button id="token-remove" class="btn" data-i18n="token.remove" hidden></button><button id="token-save" class="btn" data-i18n="btn.save"></button></span></div>
+        </div>
+      </div>
+
+      <div id="save-bar" class="between"><span id="saved" class="accent" hidden data-i18n="set.saved"></span><button id="save" class="btn" data-i18n="btn.save"></button></div>
+    </section>
+  </main>
+</div>
+
+<!-- Erste Einrichtung -->
+<div id="onboarding" class="onboarding" hidden>
+  <div class="ob-card">
+    <div class="ob-step" data-step="1">
+      <h1 data-i18n="ob.welcome"></h1>
+      <p data-i18n="ob.welcome_text"></p>
+      <div class="between"><select id="ob-lang"><option value="de">Deutsch</option><option value="en">English</option></select><button class="btn" data-next="2" data-i18n="btn.next"></button></div>
+    </div>
+    <div class="ob-step" data-step="2" hidden>
+      <h1 data-i18n="ob.check"></h1>
+      <ul id="hw-list" class="hw"></ul>
+      <p id="hw-result"></p>
+      <p id="hw-other" class="muted small" data-i18n="ob.other_pcs" hidden></p>
+      <div class="between"><button class="btn" data-next="1" data-i18n="btn.back"></button><button id="hw-next" class="btn" data-next="3" data-i18n="btn.next"></button></div>
+    </div>
+    <div class="ob-step" data-step="3" hidden>
+      <h1 data-i18n="ob.who"></h1>
+      <p class="muted small" data-i18n="ob.who_hint"></p>
+      <label class="choice"><input type="checkbox" id="ob-want-self" checked><span><strong data-i18n="mode.self"></strong><br><span class="muted" data-i18n="mode.self_desc"></span></span></label>
+      <div id="ob-self"><label for="ob-address" data-i18n="ob.address"></label><input id="ob-address" type="text" maxlength="60" autocomplete="off" spellcheck="false"><p class="warntext small" data-i18n="set.seed_warn"></p>
+        <details><summary data-i18n="token.ob_summary"></summary>
+          <div class="between tight"><label for="ob-token" data-i18n="token.field"></label><span class="info" data-i18n-tip="token.tip" tabindex="0" role="img" aria-label="">i</span></div>
+          <input id="ob-token" type="password" autocomplete="off" spellcheck="false">
+        </details></div>
+      <label class="choice"><input type="checkbox" id="ob-want-project"><span><strong data-i18n="mode.project"></strong><br><span class="muted" data-i18n="mode.project_desc"></span></span></label>
+      <div id="ob-project" hidden><label for="ob-project-sel" data-i18n="ob.pick_project"></label><select id="ob-project-sel"></select><p id="ob-project-desc" class="muted small"></p></div>
+      <p id="ob-both" class="accent small" data-i18n="ob.both" hidden></p>
+      <label class="check inset dev-box"><input id="ob-dev" type="checkbox" checked><strong data-i18n="dev.title"></strong><span class="info" data-i18n-tip="dev.text" tabindex="0" role="img" aria-label="">i</span></label>
+      <p id="ob-error" class="alert" hidden></p>
+      <div class="between"><button class="btn" data-next="2" data-i18n="btn.back"></button><button id="ob-go" class="btn" data-i18n="btn.start"></button></div>
+      <hr>
+      <div class="between"><span class="muted small" data-i18n="ob.remote_short"></span><span class="info" data-i18n-tip="ob.remote_hint" tabindex="0" role="img" aria-label="">i</span><button id="ob-remote" class="btn push-right" data-i18n="ob.remote"></button></div>
+    </div>
+    <div class="ob-step" data-step="4" hidden>
+      <h1 data-i18n="ob.done"></h1>
+      <p id="ob-done-text" data-i18n="ob.done_text"></p>
+      <div class="between"><span></span><button id="ob-finish" class="btn">OK</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Rückfrage: Wieder 6 oder mehr Kerne freigegeben, der Entwickler-Kern war automatisch weggefallen -->
+<div id="dev-modal" class="modal" hidden>
+  <div class="ob-card">
+    <h1 data-i18n="dev.ask_title"></h1>
+    <p id="dev-ask-text"></p>
+    <div class="between"><button id="dev-no" class="btn" data-i18n="dev.ask_no"></button><button id="dev-yes" class="btn" data-i18n="dev.ask_yes"></button></div>
+  </div>
+</div>
+
+<!-- Rechner hinzufügen: PC im eigenen Netzwerk (Code) oder gemieteter Server (SSH) -->
+<div id="add-modal" class="modal" hidden>
+  <div class="ob-card">
+    <div class="add-step" data-step="0">
+      <h1 data-i18n="add.choose_title"></h1>
+      <label class="choice"><input type="radio" name="add-kind" value="lan" checked><span><strong data-i18n="add.kind_lan"></strong><br><span class="muted small" data-i18n="add.kind_lan_desc"></span></span></label>
+      <label class="choice"><input type="radio" name="add-kind" value="ssh"><span><strong data-i18n="add.kind_ssh"></strong><br><span class="muted small" data-i18n="add.kind_ssh_desc"></span></span></label>
+      <div class="between"><button class="btn" data-add-close data-i18n="btn.cancel"></button><button id="add-kind-next" class="btn" data-i18n="btn.next"></button></div>
+    </div>
+    <div class="add-step" data-step="lan" hidden>
+      <h1 data-i18n="lan.title"></h1>
+      <div class="between tight"><p class="muted" data-i18n="lan.intro"></p><span class="info" data-i18n-tip="lan.intro_hint" tabindex="0" role="img" aria-label="">i</span></div>
+      <div class="grid2">
+        <label><span data-i18n="lan.host"></span><input id="lan-host" type="text" maxlength="253" placeholder="BUERO-PC" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="lan.code"></span><input id="lan-code" type="text" maxlength="16" placeholder="ABCD-EFGH-JKMN" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="add.name"></span><input id="lan-name" type="text" maxlength="40" data-i18n-placeholder="lan.name_ph"></label>
+      </div>
+      <p id="lan-result" hidden></p>
+      <div class="between"><button id="lan-back" class="btn" data-add-step="0" data-i18n="btn.back"></button><button id="lan-pair" class="btn" data-i18n="lan.pair"></button><button id="lan-done" class="btn" data-add-close data-i18n="btn.close" hidden></button></div>
+    </div>
+    <div class="add-step" data-step="1" hidden>
+      <h1 data-i18n="add.title"></h1>
+      <p class="muted" data-i18n="add.intro"></p>
+      <label class="check top inset dev-box"><input id="add-tos" type="checkbox"><span><strong data-i18n="add.tos_title"></strong><br><span class="muted small" data-i18n="add.tos_text"></span></span></label>
+      <div class="grid2">
+        <label><span data-i18n="add.name"></span><input id="add-name" type="text" maxlength="40" placeholder="Miner 1"></label>
+        <label><span data-i18n="add.host"></span><input id="add-host" type="text" maxlength="253" placeholder="203.0.113.7" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="add.user"></span><input id="add-user" type="text" maxlength="32" value="root" autocomplete="off" spellcheck="false"></label>
+        <label><span data-i18n="add.ssh_port"></span><input id="add-ssh-port" type="number" min="1" max="65535" value="22"></label>
+      </div>
+      <div class="tabs"><button class="tab active" data-auth="password" data-i18n="add.auth_password"></button><button class="tab" data-auth="key" data-i18n="add.auth_key"></button></div>
+      <div id="add-auth-password"><label><span data-i18n="add.password"></span><input id="add-password" type="password" autocomplete="off"></label></div>
+      <div id="add-auth-key" hidden>
+        <label><span data-i18n="add.key_path"></span><input id="add-key-path" type="text" value="~/.ssh/id_ed25519" spellcheck="false"></label>
+        <label><span data-i18n="add.key_pass"></span><input id="add-key-pass" type="password" autocomplete="off"></label>
+        <label><span data-i18n="add.sudo"></span><input id="add-sudo" type="password" autocomplete="off"></label>
+      </div>
+      <p id="add-error1" class="alert" hidden></p>
+      <div class="between"><button class="btn" data-add-step="0" data-i18n="btn.back"></button><span class="info tip-left push-right" data-i18n-tip="add.not_saved" tabindex="0" role="img" aria-label="">i</span><button id="add-connect" class="btn" data-i18n="add.connect"></button></div>
+    </div>
+    <div class="add-step" data-step="2" hidden>
+      <h1 data-i18n="add.hostkey_title"></h1>
+      <p data-i18n="add.hostkey_text"></p>
+      <code id="add-hostkey" class="fingerprint"></code>
+      <h3 data-i18n="add.firewall"></h3>
+      <label class="check"><input type="radio" name="add-fw" value="all" checked><span data-i18n="add.fw_all"></span></label>
+      <label class="check"><input type="radio" name="add-fw" value="ip"><span data-i18n="add.fw_ip"></span></label>
+      <label class="check"><input type="radio" name="add-fw" value="none"><span data-i18n="add.fw_none"></span></label>
+      <p class="muted small"><span data-i18n="add.fw_short"></span> <span class="info" data-i18n-tip="add.fw_note" tabindex="0" role="img" aria-label="">i</span></p>
+      <div class="between"><button class="btn" data-add-step="1" data-i18n="btn.back"></button><button id="add-install" class="btn" data-i18n="add.install"></button></div>
+    </div>
+    <div class="add-step" data-step="3" hidden>
+      <h1 data-i18n="add.progress_title"></h1>
+      <ul id="add-steps" class="hw steps"></ul>
+      <p id="add-result"></p>
+      <div class="between"><button id="add-retry" class="btn" data-add-step="1" data-i18n="btn.back" hidden></button><button id="add-done" class="btn" data-add-close data-i18n="btn.close" disabled></button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Kopplungscode dieses PCs (für „Von einem anderen PC steuern lassen“) -->
+<div id="pair-modal" class="modal" hidden>
+  <div class="ob-card form">
+    <h1 data-i18n="pair.title"></h1>
+    <p class="muted" data-i18n="pair.intro"></p>
+    <div class="grid2">
+      <div><div class="label" data-i18n="pair.name"></div><code id="pm-name" class="fingerprint"></code></div>
+      <div><div class="label" data-i18n="pair.or_ip"></div><code id="pm-address" class="fingerprint"></code></div>
+    </div>
+    <div class="label" data-i18n="lan.code"></div>
+    <code id="pm-code" class="fingerprint large"></code>
+    <p id="pm-left" class="muted small"></p>
+    <p class="warntext small" data-i18n="pair.firewall"></p>
+    <p id="pm-result" hidden></p>
+    <div class="between"><button id="pm-new" class="btn" data-i18n="pair.new_code"></button><button id="pm-close" class="btn" data-i18n="btn.close"></button></div>
+  </div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="countries.js"></script>
+<script src="worldmap.js"></script>
+<script src="neural.js"></script>
+<script src="brain.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

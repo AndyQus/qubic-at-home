@@ -1,0 +1,4 @@
+{
+  "payload": "{\"version\":\"3.14.1.0\",\"mandatory\":false,\"files\":{\"windows-x64\":{\"url\":\"https://github.com/qubic-li/client/releases/download/v3.14.1.0/qli-Client-3.14.1.0-Windows-x64.zip\",\"sha256\":\"89fae4071a40afcc3c2b2e20ba0a96262687205518b66556ba338ed1ae31350e\"},\"linux-x64\":{\"url\":\"https://github.com/qubic-li/client/releases/download/v3.14.1.0/qli-Client-3.14.1.0-Linux-x64.tar.gz\",\"sha256\":\"37b68d5e3bdbba4a44bf4906d159bd87d33e23af1702a8b516255d191494dcef\"}}}",
+  "signature": "8vrLD4cV7nqCsFDnzPXWq5O4CZysPbR762fmg49hoJPWrXomfsB9lXsqXXBpAN/a5GYw8jD5Luo84f9tVGfiBQ=="
+}

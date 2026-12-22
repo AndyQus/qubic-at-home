@@ -1,0 +1,40 @@
+[package]
+name = "qubic-at-home-core"
+version = "0.0.1"
+description = "Qubic@home – Programmkern ohne Oberfläche (App und Server-Dienst)"
+authors = ["andyqus"]
+edition = "2021"
+license = "UNLICENSED"
+
+[lib]
+name = "qubic_at_home_core"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "sync", "io-util", "fs", "net"] }
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"
+base64 = "0.22"
+sha2 = "0.10"
+hex = "0.4"
+sysinfo = "0.33"
+starship-battery = "0.10"
+flate2 = "1"
+tar = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+dirs = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Fernsteuerbarer Rechner (host/): HTTPS-Schnittstelle, eigenes Zertifikat, Kopplung per Code
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rcgen = { version = "0.13", default-features = false, features = ["ring"] }
+hmac = "0.12"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Power", "Win32_Foundation", "Win32_UI_Shell"] }

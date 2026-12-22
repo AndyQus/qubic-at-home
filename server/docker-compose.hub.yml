@@ -1,0 +1,24 @@
+# Betrieb mit dem fertigen Image von Docker Hub, z. B. unter qubic-at-home.qubic.tools.
+# Braucht keine .env: Projektliste, Miner-Verzeichnis und der öffentliche Schlüssel stecken im Image.
+#
+#   docker compose -f docker-compose.hub.yml up -d
+#   Aktualisieren: docker compose -f docker-compose.hub.yml pull && docker compose -f docker-compose.hub.yml up -d
+#
+# Davor gehört ein Reverse Proxy für HTTPS (Caddy/nginx), siehe server/README.md.
+services:
+  qubic-at-home:
+    image: andyqus/qubic-at-home:latest
+    container_name: qubic-at-home
+    restart: unless-stopped
+    ports:
+      # Nur der Reverse Proxy auf demselben Host soll den Port erreichen.
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Pool-Adapter: "demo" zeigt erfundene, als "Demo" gekennzeichnete Zahlen in Rangliste und Karte.
+      - POOL_ADAPTER=${POOL_ADAPTER:-demo}
+      # Link für Projektvorschläge der Community (leer = kein Link auf der Webseite)
+      - PROJECT_SUBMIT_URL=${PROJECT_SUBMIT_URL:-}
+    volumes:
+      # Datenbank (Geräte, Profile, Rangliste). Ein Verzeichnis je Dienst unter /root, wie bei den anderen
+      # Diensten auf dem Host. Der Container übernimmt das Verzeichnis beim Start und läuft dann ohne root.
+      - /root/qubic-at-home/data:/data

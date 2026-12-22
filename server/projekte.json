@@ -1,0 +1,27 @@
+[
+  {
+    "id": "entwickler",
+    "name": "andyqus – Entwickler von Qubic@home",
+    "developer": true,
+    "description_de": "Entwickelt und betreibt Qubic@home und die Werkzeuge auf qubic.tools.",
+    "description_en": "Builds and runs Qubic@home and the tools on qubic.tools.",
+    "address": "AXOLSYSYUKSLKEBNMDVILCJDUWKDEXSBHLYCDDXRXGYZQIEKTVVKCGKDVPVO",
+    "website": "https://report.qubic.tools"
+  },
+  {
+    "id": "core-dev",
+    "name": "Qubic Core-Entwicklerteam",
+    "description_de": "Das Core-Team entwickelt die Grundlage des Qubic-Netzwerks: die Node-Software, das Protokoll und Aigarth. Ohne diese Arbeit gäbe es keine Epochen, keine Rechenaufgaben und keine Belohnungen für Miner. Wer das Team unterstützt, hilft dabei, dass Qubic sicher, offen und unabhängig weiterentwickelt wird.",
+    "description_en": "The core team builds the foundation of the Qubic network: the node software, the protocol and Aigarth. Without their work there would be no epochs, no computing tasks and no rewards for miners. Supporting the team helps keep Qubic secure, open and independently developed.",
+    "address": "",
+    "website": "https://qubic.org"
+  },
+  {
+    "id": "qubic-church",
+    "name": "Qubic Church",
+    "description_de": "Qubic Church ist unabhängige Forschung zu Qubic, Aigarth und Come-from-Beyond. Zwei kostenlose Bücher, ein offenes Forschungsprotokoll mit Primärquellen und live laufende BPP9000-Terminals, bei denen jede Prognose versiegelt wird, bevor die Kerze öffnet. Deine Unterstützung hält die Server am Laufen und die Forschung offen.",
+    "description_en": "Qubic Church is independent research on Qubic, Aigarth and Come-from-Beyond. Two free books, an open research log with primary sources, and live BPP9000 terminals where every call is sealed before the candle opens. Your support keeps the servers running and the research open.",
+    "address": "BDRFCOFWHRTEHHMQQUIYJBXEOLNARADAGFUSBFGJFABYZBZLQNWJIPPFRTXO",
+    "website": "https://qubic.church/"
+  }
+]

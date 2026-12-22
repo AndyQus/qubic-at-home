@@ -1,0 +1,110 @@
+{
+  // F5: Konfiguration oben im Debug-Bereich auswählen.
+  // Stoppen (Shift+F5 / rotes Quadrat) beendet über "postDebugTask" alles, was die Konfiguration gestartet hat:
+  // Docker-Server, native App in WSL samt Miner, Browser-Vorschau.
+  // Die App spricht hier mit http://localhost:8080 (setzt scripts/dev-linux.sh; ohne: https://qubic-at-home.qubic.tools).
+  "version": "0.2.0",
+  "compounds": [
+    {
+      // Server in Docker und App-Vorschau starten, beide in Chrome öffnen.
+      "name": "Server + App in Chrome",
+      // Jede Teilkonfiguration startet ihre eigene Aufgabe. Eine gemeinsame preLaunchTask mit dependsOn
+      // auf die Hintergrund-Aufgabe der Vorschau meldet VS Code nie als fertig, Chrome öffnet dann nicht.
+      "configurations": ["Chrome: Server-Webseite", "Chrome: App-Vorschau"],
+      "stopAll": true,
+      "presentation": { "order": 3 }
+    }
+  ],
+  "configurations": [
+    {
+      // Nur für "Server + App in Chrome"
+      "name": "Chrome: Server-Webseite",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8080",
+      "webRoot": "${workspaceFolder}/server/public",
+      "preLaunchTask": "Server: Docker starten",
+      "postDebugTask": "Server: Docker stoppen",
+      "presentation": { "hidden": true }
+    },
+    {
+      // Nur für "Server + App in Chrome"
+      "name": "Chrome: App-Vorschau",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:1420",
+      "webRoot": "${workspaceFolder}/app/ui",
+      "preLaunchTask": "App: Browser-Vorschau starten",
+      "postDebugTask": "App: Browser-Vorschau beenden",
+      "presentation": { "hidden": true }
+    },
+    {
+      // App-Oberfläche allein im Browser (Server sollte laufen)
+      "name": "App-Vorschau in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:1420",
+      "webRoot": "${workspaceFolder}/app/ui",
+      "preLaunchTask": "App: Browser-Vorschau starten",
+      "postDebugTask": "App: Browser-Vorschau beenden",
+      "presentation": { "order": 5 }
+    },
+    {
+      // Server in Docker starten und die Server-Webseite in Chrome öffnen.
+      // Funktioniert unter Windows und über die WSL-Verbindung (Chrome startet auf dem Windows-Desktop).
+      "name": "Server-Webseite in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8080",
+      "webRoot": "${workspaceFolder}/server/public",
+      "preLaunchTask": "Server: Docker starten",
+      "postDebugTask": "Server: Docker stoppen",
+      "presentation": { "order": 4 }
+    },
+    {
+      // Standard für F5: native App mit Live-Neuladen, Server vorher in Docker.
+      // Linux/WSL direkt; unter Windows läuft die App in WSL (Distribution Ubuntu-26.04), das Fenster kommt über WSLg.
+      // Der erste Build dauert einige Minuten, danach nur noch Sekunden.
+      "name": "App (Tauri) + Server in Docker",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "bash scripts/dev-linux.sh",
+      "windows": { "command": "wsl.exe -d Ubuntu-26.04 --cd \"${workspaceFolder}/app\" -- bash scripts/dev-linux.sh" },
+      "cwd": "${workspaceFolder}/app",
+      "preLaunchTask": "Server: Docker starten",
+      // Beim Stoppen: App in WSL und Docker-Server beenden
+      "postDebugTask": "App + Server beenden",
+      "presentation": { "order": 1 }
+    },
+    {
+      // Linux/WSL direkt; unter Windows läuft die App in WSL (Distribution Ubuntu-26.04), das Fenster kommt über WSLg.
+      "name": "App (Tauri) allein",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "bash scripts/dev-linux.sh",
+      "windows": { "command": "wsl.exe -d Ubuntu-26.04 --cd \"${workspaceFolder}/app\" -- bash scripts/dev-linux.sh" },
+      "cwd": "${workspaceFolder}/app",
+      "postDebugTask": "App: Tauri beenden",
+      "presentation": { "order": 2 }
+    },
+    {
+      // Server zum Debuggen direkt mit Node (Haltepunkte in server/src).
+      // Belegt Port 8080: vorher die Aufgabe "Server: Docker stoppen" ausführen.
+      "name": "Server (Node, Debug)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server/src/index.js",
+      "cwd": "${workspaceFolder}/server",
+      "runtimeArgs": ["--no-warnings"],
+      "envFile": "${workspaceFolder}/server/.env",
+      "env": {
+        "PORT": "8080",
+        "DB_PATH": "${workspaceFolder}/server/data/dev.db",
+        "PROJECTS_FILE": "${workspaceFolder}/server/config/projects.json",
+        "MINER_FILE": "${workspaceFolder}/server/config/miner.json"
+      },
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Nicht ins Image
+.env
+*.env.local
+data/
+node_modules/
+test/

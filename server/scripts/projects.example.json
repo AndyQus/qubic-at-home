@@ -1,0 +1,19 @@
+[
+  {
+    "id": "entwickler",
+    "name": "andyqus – Entwickler von Qubic@home",
+    "description_de": "Entwickelt und betreibt Qubic@home und die Werkzeuge auf qubic.tools.",
+    "description_en": "Builds and runs Qubic@home and the tools on qubic.tools.",
+    "address": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "website": "https://report.qubic.tools",
+    "developer": true
+  },
+  {
+    "id": "core-dev",
+    "name": "Qubic Core-Entwickler",
+    "description_de": "Unterstützt die Entwicklerinnen und Entwickler des Qubic-Kerns.",
+    "description_en": "Supports the developers of the Qubic core.",
+    "address": "",
+    "website": "https://qubic.org"
+  }
+]

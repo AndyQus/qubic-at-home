@@ -1,0 +1,18 @@
+# Abhängigkeiten und Builds
+node_modules/
+target/
+dist/
+build/
+# Heruntergeladene oder lokal gebaute Installationsdateien, je Version ein Unterordner (z. B. release/0.0.1/)
+/release/
+/Release/
+# Lokale Daten und Geheimnisse
+.env
+*.env.local
+*.db
+*.sqlite
+data/
+logs/
+# Betriebssystem
+.DS_Store
+Thumbs.db

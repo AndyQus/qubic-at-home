@@ -1,0 +1,98 @@
+{
+  // Aufgaben für die Entwicklung unter Linux/WSL. Ordner in VS Code über die WSL-Verbindung öffnen.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Server: Docker starten",
+      "type": "shell",
+      "command": "docker compose up -d --build",
+      "options": { "cwd": "${workspaceFolder}/server" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Server: Docker stoppen",
+      "type": "shell",
+      "command": "docker compose down",
+      "options": { "cwd": "${workspaceFolder}/server" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Server: Log anzeigen",
+      "type": "shell",
+      "command": "docker compose logs -f --tail 100",
+      "options": { "cwd": "${workspaceFolder}/server" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Server: Tests",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/server" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      // Oberfläche der App im Browser (ohne Rust/Tauri), siehe app/preview/serve.mjs
+      "label": "App: Browser-Vorschau starten",
+      "type": "shell",
+      "command": "node app/preview/serve.mjs",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "ah-preview",
+        "pattern": { "regexp": "^__nie__$" },
+        "background": { "activeBegins": true, "beginsPattern": ".", "endsPattern": "App-Vorschau läuft" }
+      }
+    },
+    {
+      // Nach dem Stoppen des Debuggens: native App (tauri dev) samt Miner beenden.
+      // Unter Windows beendet VS Code nur wsl.exe, die Prozesse in WSL liefen sonst weiter.
+      "label": "App: Tauri beenden",
+      "type": "shell",
+      "command": "bash scripts/stop-dev-linux.sh",
+      "windows": { "command": "wsl.exe -d Ubuntu-26.04 --cd \"${workspaceFolder}/app\" -- bash scripts/stop-dev-linux.sh" },
+      "options": { "cwd": "${workspaceFolder}/app" },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    },
+    {
+      // Nach dem Stoppen des Debuggens: native App und Docker-Server beenden.
+      "label": "App + Server beenden",
+      "dependsOn": ["App: Tauri beenden", "Server: Docker stoppen"],
+      "problemMatcher": []
+    },
+    {
+      // Nach dem Stoppen des Debuggens: Browser-Vorschau (Hintergrund-Aufgabe) beenden.
+      "label": "App: Browser-Vorschau beenden",
+      "type": "shell",
+      "command": "echo ${input:stopPreview}",
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    },
+    {
+      "label": "App: Abhängigkeiten installieren",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/app" },
+      "problemMatcher": []
+    },
+    {
+      "label": "App: Kern-Tests",
+      "type": "shell",
+      "command": "cargo test",
+      "options": { "cwd": "${workspaceFolder}/app/core" },
+      "group": "test",
+      "problemMatcher": ["$rustc"]
+    }
+  ],
+  "inputs": [
+    {
+      // Beendet die laufende Aufgabe mit diesem Namen
+      "id": "stopPreview",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "App: Browser-Vorschau starten"
+    }
+  ]
+}

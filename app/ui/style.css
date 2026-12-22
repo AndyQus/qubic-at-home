@@ -1,0 +1,399 @@
+/* =====================================================================
+   Qubic@home – Oberfläche
+   Aufbau dieser Datei (Beschreibung der Bausteine: docs/DESIGN.md):
+     1. Design-Tokens      Farben, Schrift, Abstände, Radien – nur hier Werte festlegen
+     2. Basis              Grundelemente (body, Überschriften, Formularfelder)
+     3. Layout             Seitenaufbau, Zeilen, Spalten, Raster
+     4. Bausteine          wiederverwendbare Klassen für alle Seiten
+     5. Seiten             nur, was es genau einmal gibt
+   Neue Seiten bauen aus den Bausteinen (4.). Neue Farben oder Größen zuerst als Token (1.).
+   ===================================================================== */
+
+/* ---------- 1. Design-Tokens ---------- */
+:root {
+  /* Flächen */
+  --bg: #0E131C;            /* Hintergrund, Felder, Einsätze in Panels */
+  --side: #121925;          /* Navigation */
+  --card: #161D29;          /* Panels */
+  --raised: #1E2838;        /* aktive Navigation, Tooltips */
+  --hover: #1B2433;         /* Tabellenzeile unter der Maus */
+  --line: #243044;          /* Rahmen, Trennlinien */
+  --detail: #172238;        /* Panel „anderer Rechner“ (Meine Rechner): leicht blau, damit es sich von eigenen Einstellungen abhebt */
+  --detail-line: #2F4A75;   /* Rahmen dieses Panels */
+  /* Schrift */
+  --text: #E6EDF5;
+  --muted: #9FB3C8;
+  --off: #6B7A90;           /* ausgeschaltet (Punkt im Status) */
+  /* Signalfarben (Text immer mit Wort oder Symbol, nie Farbe allein) */
+  --accent: #3DDC97;        /* läuft, gut, Hauptaktion */
+  --accent-soft: #17352B;   /* ausgewählt, eigene Zeile */
+  --amber: #F5B544;         /* Hinweis, Warnung */
+  --amber-line: #5A4520;
+  --red: #FF7A7A;           /* Fehler, fällt, Löschen */
+  --red-bg: #3A1E24; --red-line: #6B2E37; --red-text: #FFD5D5;
+  /* Schriftgrößen */
+  --fs-xs: 12px;            /* Diagramm-Beschriftung, Versionszeile, Badges */
+  --fs-sm: 13px;            /* Panel-Überschrift, Text unter Werten, Tabellenkopf, Hinweise */
+  --fs-md: 14px;            /* Fließtext, Buttons */
+  --fs-value: 20px;         /* Wert in Panels (.tile .big) */
+  --fs-h2: 16px; --fs-h1: 24px;
+  --font: "Segoe UI", Inter, system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* Abstände und Formen */
+  --gap: 12px;              /* zwischen Panels in einem Raster */
+  --gap-lg: 16px;           /* zwischen Blöcken */
+  --pad-tile: 12px 14px;    /* Innenabstand Panel mit Wert */
+  --pad-card: 18px 20px;    /* Innenabstand größerer Panels */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 14px; --r-pill: 999px;
+  --shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  --touch: 44px;            /* Mindesthöhe großer Klickflächen (Navigation, Chips) */
+  --btn-h: 36px;            /* Höhe aller Buttons */
+  /* Neuronen-Animation (neural.js): Farben wie im Original „ann-visualizer“ von Christos Dukakis */
+  --viz-bg: #111111;        /* Hintergrund */
+  --viz-grid: #444444;      /* Raster und Verbindungen */
+  --viz-up: #FFFF00;        /* Maus: wovon das Neuron abhängt */
+  --viz-sol: #FFD700;       /* Gehirn: Lösungswelle */
+  --viz-brain: #FF0000;     /* Gehirn: Neuronen, Geflecht und Nervenbahnen (gedämpft gezeichnet, Rot wie bei Christos) */
+  --viz-down: #800080;      /* Maus: was vom Neuron abhängt; abgelehnte Lösung */
+  /* Farbe je Rechner: dieser PC rot wie im Original, dann die weiteren (ab dem 9. wiederholt) */
+  --viz-c1: #FF0000; --viz-c2: #00D5FF; --viz-c3: #FF8C00; --viz-c4: #3DDC97;
+  --viz-c5: #4D7CFF; --viz-c6: #FF4FD8; --viz-c7: #C6FF3D; --viz-c8: #FFD23F;
+  color-scheme: dark;
+}
+
+/* ---------- 2. Basis ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); font-size: var(--fs-md); }
+h1 { font-size: var(--fs-h1); font-weight: 600; margin: 0; }
+h2 { font-size: var(--fs-h2); font-weight: 600; margin: 4px 0; }
+h3 { font-size: var(--fs-md); margin: 14px 0 2px; }
+hr { border: none; border-top: 1px solid var(--line); width: 100%; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--muted); max-height: 220px; overflow: auto; }
+summary { cursor: pointer; color: var(--accent); }
+/* Aufgeklappte Auswahllisten: sonst nimmt Linux (WebKitGTK) helle Systemfarben, die Schrift bleibt aber hell */
+option, optgroup { background: var(--card); color: var(--text); }
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; flex-shrink: 0; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=text], input[type=url], input[type=password], input[type=number], input[type=time], select {
+  min-height: 40px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+input.num { width: 80px; }
+
+/* ---------- 3. Layout ---------- */
+.layout { display: flex; height: 100vh; }
+main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 28px 32px; } /* nie seitlich scrollen: Inhalte brechen um */
+.view { display: flex; flex-direction: column; gap: 18px; max-width: 1800px; margin: 0 auto; } /* sehr breite Monitore: lesbar bleiben */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }            /* Kopfzeile einer Seite: Titel links, Aktion rechts */
+.row > .btn, .row > .badge:last-child { margin-left: auto; }
+.row > .btn + .btn { margin-left: 0; }                              /* mehrere Buttons: rechts zusammen */
+.between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }  /* zu schmal: nächste Zeile */
+.between.tight { justify-content: flex-start; gap: 6px; }           /* Label + ⓘ dicht nebeneinander */
+.push-right { margin-left: auto; }
+.stack { display: flex; flex-direction: column; gap: var(--gap-lg); }
+.split { display: flex; gap: 18px; }                                 /* Hauptinhalt + schmale Spalte rechts */
+.split > aside { width: 270px; flex-shrink: 0; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-lg); align-items: start; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.indent { padding-left: 28px; }
+
+/* Raster für Panels mit Wert (.tile): so viele Spalten wie --n (Standard 5).
+   .tiles-4: vier Panels, bricht erst bei 980 px auf 2 Spalten um.
+   JavaScript setzt --n, wenn die Anzahl wechselt (z. B. Kacheln der Aufgabe). */
+.tiles { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--gap); }
+.tiles-4 { --n: 4; }
+
+/* ---------- 4. Bausteine ---------- */
+
+/* Text */
+.muted { color: var(--muted); }
+.small { font-size: var(--fs-sm); }
+.tiny { font-size: var(--fs-xs); margin-top: 4px; }
+.accent { color: var(--accent); }
+.label { color: var(--muted); font-size: var(--fs-sm); }
+.big { font-size: 28px; font-weight: 600; margin-top: 6px; }      /* großer Wert außerhalb von Panels */
+.big.small { font-size: 18px; }
+.dir.up { color: var(--accent); } .dir.down { color: var(--red); }  /* Richtung ▲ / ▼, immer mit Symbol */
+.warntext { color: var(--amber); margin: 6px 0 0; }
+
+/* Panel: Fläche mit Rahmen */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--pad-card); }
+.card.warn { border-color: var(--amber-line); }
+/* Panel für einen anderen Rechner (Einstellungen bei „Meine Rechner“): eigene Farbe; Panels darin heben sich dunkler ab */
+.card.detail { background: var(--detail); border-color: var(--detail-line); }
+.card.detail .card { background: var(--card); }
+
+/* Panel mit Wert: Überschrift (.label, ⓘ rechts oben) – Wert (.big) – Text darunter (.tiny).
+   Überall gleich: Überschrift und Text --fs-sm, Wert --fs-value. Aufbau: <div class="card tile"> */
+.tile { padding: var(--pad-tile); border-radius: var(--r-md); }
+.tile .label { font-size: var(--fs-sm); min-height: 30px; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.tile .label .info { margin-top: 1px; }
+.tile .big { font-size: var(--fs-value); margin-top: 4px; }
+.tile .big.small { font-size: var(--fs-sm); font-weight: 400; margin-top: 8px; }   /* Platzhalter statt Wert, z. B. „ab 1 Std.“ */
+.tile .big.lines { white-space: pre-line; line-height: 1.2; }                      /* zwei Werte untereinander (\n) */
+.tile .tiny, .tile .small { font-size: var(--fs-sm); margin-top: 3px; white-space: pre-line; }
+.tile .info { width: 14px; height: 14px; font-size: 10px; }
+/* Wert und Zusatz in einer Zeile (spart Höhe): <div class="valrow"><div class="big">…</div><span class="muted tiny">…</span></div> */
+.valrow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.valrow .big { flex-shrink: 0; }
+.valrow .tiny { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.valrow .spark { flex: 1; min-width: 30px; max-width: 110px; height: 20px; margin: 0; align-self: center; }
+
+/* Fortschrittsbalken und Mini-Kurve */
+.bar { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .6s ease; }
+.spark { display: block; width: 100%; height: 28px; margin-top: 6px; }
+.spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+
+/* Tooltip: jedes Element mit data-tip zeigt den Text beim Darüberfahren oder per Tastatur (Fokus).
+   Gemeinsames Aussehen für ⓘ (.info) und Diagrammspalten (.pcol). */
+.info::after, .pcol::after {
+  content: attr(data-tip); position: absolute; z-index: 20; width: max-content; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 400 var(--fs-sm)/1.45 var(--font); font-style: normal;
+  text-align: left; white-space: normal; box-shadow: var(--shadow); display: none; pointer-events: none; }
+/* Versteckt ohne Fläche (display: none), sonst verbreitern unsichtbare Erklärungen am Rand die Seite und es entsteht seitliches Scrollen */
+/* ⓘ: <span class="info" data-i18n-tip="schlüssel" tabindex="0" role="img" aria-label="">i</span>
+   Öffnet nach rechts unten; .tip-left öffnet nach links (für ⓘ am rechten Rand). */
+.info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--muted); color: var(--muted); font: italic 600 11px Georgia, serif; cursor: help; vertical-align: 1px; flex-shrink: 0; }
+.info:hover, .info:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.info::after { top: calc(100% + 8px); left: -8px; max-width: 300px; }
+.info:hover::after, .info:focus::after { display: block; }
+.check .info { margin-left: 6px; }
+.info.tip-left::after, .card .between > .info:last-child::after { left: auto; right: -8px; }
+/* ⓘ in Panel-Rastern sitzt rechts oben: nach links öffnen, in der ersten Spalte nach rechts */
+.tiles .info::after { left: auto; right: -8px; }
+.tiles > :first-child .info::after { left: -8px; right: auto; }
+
+/* Buttons: ein Aussehen für alle (umrandet, 36 px hoch), .danger für Löschen */
+.btn { min-height: var(--btn-h); padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--accent); background: transparent; color: var(--accent); font: 400 var(--fs-sm) var(--font); cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--accent-soft); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.danger { border-color: var(--red); color: var(--red); }
+.btn.paused { border-color: var(--amber); color: var(--amber); } /* angehaltener Teil: „CPU weiter“ / „GPU weiter“ */
+.btn.paused:hover:not(:disabled) { background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.btn.paused:focus-visible { outline-color: var(--amber); }
+.btn:disabled { opacity: .5; cursor: default; }
+/* Textlink: öffnet eine Webseite im Browser, unauffälliger als ein Button */
+.link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.link.small { font-size: var(--fs-sm); }
+.link:hover { text-decoration: underline; }
+.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* Umschalter: Tabs (Seitenbereiche) und Chips (Auswahl mit Zusatzwert, z. B. Jahr + Summe) */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tab { min-height: 40px; padding: 0 18px; border-radius: var(--r-pill); border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.tab.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: var(--touch); padding: 5px 12px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.chip strong { color: var(--text); font-size: var(--fs-sm); }
+.chip:hover { border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Status: Pille, Punkt, Badge */
+.pill { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--line); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); }
+.dot.on { background: var(--accent); animation: pulse 1.6s ease-in-out infinite alternate; }
+.badge { font-size: var(--fs-xs); color: var(--amber); border: 1px solid var(--amber-line); padding: 4px 10px; border-radius: var(--r-pill); }
+button.badge { background: none; font-family: inherit; cursor: pointer; }   /* Abzeichen als Link, z. B. „Neue Version“ */
+button.badge:hover { text-decoration: underline; }
+button.badge:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+@keyframes pulse { from { opacity: .4; } to { opacity: 1; } }
+
+/* Hinweise */
+.alert { background: var(--red-bg); border: 1px solid var(--red-line); color: var(--red-text); border-radius: 10px; padding: 10px 14px; margin: 0; }
+.differs { color: var(--amber); font-size: var(--fs-xs); margin-left: 8px; }
+.differs.neutral { color: var(--muted); }
+
+/* Tabellen: .compact in Panels, .clickable für auswählbare Zeilen, .num rechtsbündig, Summenzeile .sumrow */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.table th, .table td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.table td { overflow-wrap: break-word; }   /* lange Namen, Adressen: umbrechen statt seitlich scrollen */
+.table td.wrap { overflow-wrap: anywhere; }  /* Rechnernamen, IP-Adressen: dürfen überall umbrechen */
+.table th { color: var(--muted); font-weight: 500; font-size: var(--fs-sm); }
+.table tbody tr:last-child td { border-bottom: none; }
+.table td.num, .table th.num { text-align: right; white-space: nowrap; }  /* Zahl und Einheit bleiben zusammen */
+.table td.center, .table th.center { text-align: center; }
+.table td.off { color: var(--muted); }
+.table td.bad { color: var(--red); }
+.table tr.me td { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.table tr.selected td { background: var(--accent-soft); }
+.table tr.sumrow td { font-weight: 600; border-top: 1px solid var(--line); }
+.table.clickable tbody tr { cursor: pointer; }
+.table.clickable tbody tr:hover td { background: var(--hover); }
+.table.compact td, .table.compact th { padding: 6px 10px; font-size: var(--fs-sm); }
+
+/* Formulare */
+.form { display: flex; flex-direction: column; gap: 10px; }
+.form > input[type=text], .form > input[type=url], .form > input[type=password], .form > select, .ob-step input[type=text], .ob-step input[type=password], .ob-step select:not(#ob-lang) { width: 100%; }
+.check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.check.top { align-items: flex-start; }
+.check.top input { margin-top: 3px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.choice input { margin-top: 3px; }
+.inset { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; }  /* hervorgehobener Bereich im Panel */
+.dev-box { margin: 4px 0 10px; }
+.fingerprint { display: block; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font: var(--fs-md) var(--mono); word-break: break-all; color: var(--accent); }
+.fingerprint.large { font-size: var(--fs-value); letter-spacing: .08em; text-align: center; }  /* Code zum Abtippen */
+
+/* Listen: Aufzählung mit Punkt, Fortschritt in Schritten */
+.hw { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.hw li::before { content: "• "; color: var(--accent); }
+.steps li.done::before { content: "✓ "; }
+.steps li.now { color: var(--text); font-weight: 600; }
+.steps li.todo { color: var(--muted); }
+.steps li.todo::before { content: "○ "; color: var(--muted); }
+
+/* Dialog über der Seite */
+.modal { position: fixed; inset: 0; background: rgba(8, 12, 20, .78); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10; overflow: auto; }
+
+/* ---------- 5. Seiten ---------- */
+
+/* Navigation */
+.side { width: 220px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-weight: 700; font-size: 18px; }
+.nav { text-align: left; padding: 12px; border-radius: var(--r-sm); border: none; background: transparent; color: var(--muted); font: inherit; cursor: pointer; min-height: var(--touch); }
+.nav:hover { color: var(--text); } .nav.active { background: var(--raised); color: var(--text); font-weight: 600; }
+.teambox { margin-top: auto; padding: 12px; border-radius: var(--r-sm); background: var(--card); color: var(--muted); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
+.teambox strong { color: var(--text); }
+.langswitch { display: flex; padding: 3px; border-radius: var(--r-sm); background: var(--card); border: 1px solid var(--line); }
+.langswitch button { flex: 1; min-height: 36px; border: none; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.langswitch button:hover { color: var(--text); }
+.langswitch button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.navversion { padding: 2px 12px 0; color: var(--muted); font-size: var(--fs-xs); }
+.navversion .badge.beta { margin-left: 6px; padding: 1px 8px; cursor: help; }   /* „Beta“ neben der Version */
+.sources { margin: 0; padding-left: 18px; line-height: 1.6; }                     /* Liste der Datenquellen im Info-Tab */
+.navupdate { padding: 2px 12px 0; }
+
+/* Einrichtung */
+.onboarding { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.ob-card { width: min(620px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 32px; }
+.ob-step { display: flex; flex-direction: column; gap: 14px; }
+.ob-step details { display: flex; flex-direction: column; gap: var(--gap); margin-top: var(--gap); } /* aufklappbarer Zusatz, z. B. Token für qubic.li */
+
+/* Startseite */
+.miner-note { padding: 10px 16px; color: var(--amber); }
+.miner-note.done { border-color: var(--line); color: inherit; }
+.task { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 16px; }
+.taskhead { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.taskhead h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.live-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* Protokoll links, Neuronen-Animation rechts, beide gleich hoch */
+.live-split { --lh: 19px; --live-h: calc(var(--lh) * 13 + 20px);  /* 13 Zeilen wie LIVE_ROWS in app.js; die Animation daneben ist gleich hoch */ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 10px; }
+/* Genau 15 Zeilen, feste Höhe: neue Zeilen schieben sich von unten herein, die oberste verschwindet */
+.live-log { position: relative; height: var(--live-h); margin: 0; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font: var(--fs-xs)/var(--lh) var(--mono); }
+.live-clip { position: absolute; inset: 10px 12px; overflow: hidden; }
+.live-lines { position: absolute; left: 0; right: 0; bottom: 0; }
+.live-lines.slide { transition: transform .45s ease-out; }
+.live-lines div { height: var(--lh); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); } /* Miner-Zeilen grün wie die Buttons */
+.live-lines div.new { animation: line-in .7s ease-out; }
+.live-lines div.note { color: var(--amber); }
+.live-lines div.sol { color: var(--accent); }
+.live-lines div.err { color: var(--red); }
+.live-empty { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 20px; }
+@keyframes line-in { from { opacity: 0; background: var(--accent-soft); } to { opacity: 1; background: transparent; } }
+#console-msg { margin: 8px 0 0; word-break: break-all; }
+/* Neuronen-Animation (neural.js): klein auf der Startseite, Klick öffnet die Seite „Neuronen“ */
+.viz-box { position: relative; height: var(--live-h); padding: 0; background: var(--viz-bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; }
+.viz-box:hover { border-color: var(--muted); }
+.viz-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.viz-box > canvas, .viz-card > canvas { position: relative; display: block; width: 100%; height: 100%; }
+.viz-box > .viz-layer, .viz-card > .viz-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: filter .6s; }  /* vorgezeichnete Ebenen; Deckkraft setzt neural.js beim Verblassen */
+.viz-layer.dim { filter: brightness(.4); }                                                                             /* kein Rechner rechnet */
+/* Zwei Animationen zur Wahl (Einstellungen › Info): nur die gewählte ist zu sehen; die andere hat Größe 0 und steht still */
+html:not([data-vizstyle="neural"]) .viz-neural, html:not([data-vizstyle="neural"]) .viz-layer, html:not([data-vizstyle="brain"]) .viz-brain { display: none; }
+.viz-box > .viz-brain-base, .viz-card > .viz-brain-base { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .6s; }  /* ruhendes Gehirn (brain.js) */
+.viz-hint { position: absolute; right: 10px; top: 8px; color: var(--muted); opacity: 0; transition: opacity .2s; }
+.viz-box:hover .viz-hint, .viz-box:focus-visible .viz-hint { opacity: 1; }
+
+/* Seite „Neuronen“: Animation füllt die Seite, Werte unten links */
+.viz-card { position: relative; padding: 0; overflow: hidden; background: var(--viz-bg); height: calc(100vh - 130px); min-height: 320px; }
+/* Legende: je Rechner Farbe, Name, Leistung (unten links, Schrift wie im Original) */
+.viz-legend { position: absolute; left: 16px; bottom: 12px; right: 16px; display: flex; flex-direction: column; gap: 2px;
+  color: var(--muted); font: var(--fs-xs)/1.5 var(--mono); text-align: left; pointer-events: none; }
+.viz-box .viz-legend { left: 10px; bottom: 6px; }
+.viz-legend .sw { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--c); }
+.viz-legend .off { opacity: .5; }
+.viz-credit { color: var(--muted); align-self: flex-end; margin-bottom: 3px; }   /* Nennung neben der Überschrift, unauffällig */
+.viz-credit:hover { color: var(--accent); }
+#fleet-card .table, #live-card { margin-top: 0; }
+
+/* Weltkarte */
+.mapcard { flex: 1; align-self: flex-start; }
+#worldmap { width: 100%; height: auto; display: block; }
+.wm-land path, .wm-dots circle { fill: #1F2A3D; stroke: var(--bg); stroke-width: .5; stroke-linejoin: round; }
+.wm-dots circle { stroke-width: .8; }
+.wm-land .wm-on, .wm-dots .wm-on { fill: var(--accent); fill-opacity: var(--wm); }
+.wm-land path:hover, .wm-dots circle:hover { stroke: var(--muted); stroke-width: 1; }
+.map-privacy-row { display: flex; align-items: center; gap: 6px; padding: 6px 0 2px; }
+.server-link-row { display: flex; justify-content: flex-end; padding-top: 8px; }
+
+/* Meine Rechner */
+#d-dot { display: inline-block; vertical-align: middle; }
+.add-step { display: flex; flex-direction: column; gap: 12px; }
+.add-step label:not(.check):not(.choice) { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: var(--fs-sm); }
+.add-step label:not(.check):not(.choice) input { width: 100%; color: var(--text); font-size: var(--fs-md); }
+
+/* Auszahlungen: Panels oben, Aufschlüsselung nach Jahr und Monat */
+#view-payouts > .tiles, #view-payouts > .card { margin-bottom: var(--gap-lg); }
+#view-payouts > .pay-break { margin-bottom: 8px; }
+.pay-break { display: flex; flex-direction: column; gap: 14px; }
+.pay-break .label .info { margin-left: 4px; }
+.pay-all { margin: 8px 0; }
+/* Balkendiagramm, eine Reihe (EUR je Monat): Grundlinie unten, Balken oben abgerundet, Wert per Tooltip */
+.paychart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 170px; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.pcol { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 6px; outline: none; cursor: default; }
+.ptrack { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding: 0 2px; }
+.pbar { position: relative; width: 100%; max-width: 34px; background: var(--accent); border-radius: 4px 4px 0 0; transition: filter .12s; }
+.pcol:hover .pbar, .pcol:focus-visible .pbar { filter: brightness(1.2); }
+.pcol:hover, .pcol:focus-visible { background: rgba(255, 255, 255, .03); }
+.pcol.future .plab { opacity: .45; }
+.pval { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--text); white-space: nowrap; }
+.plab { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcol::after { bottom: calc(100% - 10px); left: 50%; transform: translateX(-50%); max-width: 240px; padding: 8px 10px; font-size: var(--fs-xs); line-height: 1.4; }
+.pcol:nth-child(-n+2)::after { left: 0; transform: none; }
+.pcol:nth-last-child(-n+2)::after { left: auto; right: 0; transform: none; }
+.pcol:hover::after, .pcol:focus-visible::after { display: block; }
+
+/* Einstellungen */
+#view-settings .tabs { flex-wrap: wrap; margin: 4px 0 18px; }
+.stab-panel > .card, .stab-panel > .cols { margin-bottom: var(--gap-lg); }
+#srv-detail .tabs { margin: 4px 0; }
+#d-name { flex: 1; min-width: 0; }
+#save-bar { margin-top: 4px; }
+.split-rows { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.split-row { display: grid; grid-template-columns: 1fr 84px 36px; gap: 8px; align-items: center; }
+.split-row input { text-align: right; }
+.split-row .x { padding: 6px 0; }
+.split-row .rest { color: var(--muted); }  /* gewählter Empfänger: bekommt den Rest, nicht einstellbar */
+.parts-now div { margin-top: 2px; }        /* Startseite: eine Zeile je laufendem Miner */
+
+/* ---------- Schmale Fenster (am Ende, damit sie die Regeln oben überschreiben) ---------- */
+@media (max-width: 1180px) {
+  .tiles:not(.tiles-4) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles:not(.tiles-4) > :nth-child(3n+1) .info::after { left: -8px; right: auto; }
+}
+@media (max-width: 980px) {
+  .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles-4 > :nth-child(2n+1) .info::after { left: -8px; right: auto; }
+  .cols, .split { grid-template-columns: 1fr; flex-direction: column; }
+  .table th, .table td { padding: 8px 10px; }
+  .split > aside { width: auto; }
+  .live-split { grid-template-columns: 1fr; }
+  .viz-box { height: 220px; }
+}
+@media (max-width: 760px) {
+  main { padding: 20px 16px; }
+  .table th, .table td { padding: 8px 10px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles > :nth-child(3n+1) .info::after { left: auto; right: -8px; }
+  .tiles > :nth-child(2n+1) .info::after { left: -8px; right: auto; }
+}
+
+/* ---------- Weniger Bewegung ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .dot.on, .live-lines div.new { animation: none; }
+  .live-lines.slide, .bar span, .pbar, .viz-hint, .viz-layer { transition: none; }
+}
