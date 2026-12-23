@@ -367,6 +367,11 @@ pub fn manifest_interval(now: chrono::DateTime<chrono::Utc>) -> Duration {
 /// Beim Start meldet der Client schon 0 it/s, bevor seine Rechenprozesse laufen: das soll nicht als Fehler erscheinen.
 const WORK_STATE_TICKS: u8 = 3;
 
+/// So viele Messungen (je 5 Sekunden, zusammen 30 Minuten) ohne Arbeit vom Pool, bis die App einen Hinweis gibt.
+/// Kurze Pausen sind bei qubic.li normal; so lange nicht. Dann liegt es meist an den Einstellungen im qubic.li-Konto
+/// (z. B. am Modus des Tokens), nicht am Rechner.
+const IDLE_WARN_TICKS: u32 = 360;
+
 /// Beobachtet die Rechenprozesse des qli-Clients und meldet Wechsel fürs Protokoll. Der Client gibt deren eigene
 /// Ausgabe nicht weiter; so sieht man trotzdem, ob ein Rechenprozess läuft, endet oder auf Arbeit vom Pool wartet.
 #[derive(Default)]
@@ -378,6 +383,9 @@ struct WorkWatch {
     state: Option<monitor::WorkState>,
     candidate: Option<monitor::WorkState>,
     seen: u8,
+    /// Messungen ohne Arbeit vom Pool seit der letzten Arbeit. Übersteht Neustarts des Clients: Die App startet ihn
+    /// öfter neu (Last, Aufteilung), und jeder Neustart allein ändert nichts daran, dass der Pool nichts schickt.
+    idle_ticks: u32,
 }
 
 impl WorkWatch {
@@ -387,7 +395,8 @@ impl WorkWatch {
         let mut lines = Vec::new();
         if client != self.client {
             // Miner (neu) gestartet oder angehalten: Das steht schon im Protokoll, hier von vorn beginnen
-            *self = WorkWatch { client, ..Default::default() };
+            // (nur die Zeit ohne Arbeit vom Pool zählt weiter)
+            *self = WorkWatch { client, idle_ticks: self.idle_ticks, ..Default::default() };
             if client.is_none() {
                 return lines;
             }
@@ -403,6 +412,20 @@ impl WorkWatch {
         }
         self.workers = workers.to_vec();
         let now = monitor::work_state(rate, workers.len());
+        match now {
+            Some(monitor::WorkState::Working) => self.idle_ticks = 0,
+            Some(monitor::WorkState::WaitingForPool) => {
+                self.idle_ticks = self.idle_ticks.saturating_add(1);
+                if self.idle_ticks == IDLE_WARN_TICKS {
+                    lines.push(tr(
+                        en,
+                        "Seit 30 Minuten keine Arbeit vom Pool. Das ist nicht mehr normal: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens) oder probeweise ohne Token rechnen".into(),
+                        "No work from the pool for 30 minutes. That is no longer normal: check the settings in your qubic.li account (e.g. the token's mode) or try mining without a token".into(),
+                    ));
+                }
+            }
+            _ => {}
+        }
         if now != self.candidate {
             self.candidate = now;
             self.seen = 0;
@@ -427,6 +450,19 @@ impl WorkWatch {
             });
         }
         lines
+    }
+
+    /// Wartet der Miner schon so lange auf Arbeit vom Pool, dass es kein normaler Schub mehr ist?
+    fn long_idle(&self) -> bool {
+        self.state == Some(monitor::WorkState::WaitingForPool) && self.idle_ticks >= IDLE_WARN_TICKS
+    }
+
+    /// Zustand für die Anzeige: "working", "waiting", "waiting_long", "no_worker" (None: gerade gestartet)
+    fn state_name(&self) -> Option<String> {
+        if self.long_idle() {
+            return Some("waiting_long".to_string());
+        }
+        state_name(self.state)
     }
 }
 
@@ -585,14 +621,15 @@ async fn drive(core: &Core, miner: &mut Miner, lane: &mut Lane, want: bool, thre
 }
 
 /// Zustand fürs Protokoll und die Anzeige: „wartet auf Arbeit vom Pool“ bzw. „kein Rechenprozess“ statt nur „läuft“.
-/// Bei mehreren Minern gilt: Rechnet einer, rechnet der Teil; sonst wartet er, wenn einer wartet.
-fn work_reason(reason: &str, states: &[Option<monitor::WorkState>]) -> String {
+/// Bei mehreren Minern gilt: Rechnet einer, rechnet der Teil; sonst wartet er, wenn einer wartet. `long_idle`: Einer
+/// wartet schon so lange, dass es kein normaler Schub mehr ist (siehe `IDLE_WARN_TICKS`).
+fn work_reason(reason: &str, states: &[Option<monitor::WorkState>], long_idle: bool) -> String {
     use monitor::WorkState::*;
     if reason != "status.running" || states.contains(&Some(Working)) {
         return reason.to_string();
     }
     if states.contains(&Some(WaitingForPool)) {
-        "status.waiting_pool".to_string()
+        if long_idle { "status.waiting_pool_long" } else { "status.waiting_pool" }.to_string()
     } else if states.contains(&Some(NoWorker)) {
         "status.no_worker".to_string()
     } else {
@@ -814,6 +851,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         // Rechenprozesse beobachten und Zustand je Miner sammeln
         let mut parts_status = Vec::new();
         let mut cpu_states = Vec::new();
+        let mut cpu_long_idle = false;
         let (mut cpu_threads, mut cpu_rate, mut sols): (u32, Option<f64>, Option<[u32; 3]>) = (0, None, None);
         let add_sols = |sum: Option<[u32; 3]>, x: Option<[u32; 3]>| match (sum, x) {
             (a, None) => a,
@@ -832,12 +870,13 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
                 cpu_rate = sum_opt(cpu_rate, miner.rate());
                 sols = add_sols(sols, miner.sols());
                 cpu_states.push(cpu_lanes[i].watch.state);
+                cpu_long_idle |= cpu_lanes[i].watch.long_idle();
                 parts_status.push(PartStatus {
                     target: slot_keys[i].clone().unwrap_or_default(),
                     gpu: false,
                     threads: miner.threads,
                     rate: miner.rate(),
-                    state: state_name(cpu_lanes[i].watch.state),
+                    state: cpu_lanes[i].watch.state_name(),
                 });
             }
         }
@@ -850,7 +889,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         let gpu_rate = if gpu_run { gpu.rate() } else { None };
         if gpu_run {
             sols = add_sols(sols, gpu.sols());
-            parts_status.push(PartStatus { target: gpu_key.clone(), gpu: true, threads: 0, rate: gpu_rate, state: state_name(gpu_lane.watch.state) });
+            parts_status.push(PartStatus { target: gpu_key.clone(), gpu: true, threads: 0, rate: gpu_rate, state: gpu_lane.watch.state_name() });
         }
         let cpu_run = cpu_threads > 0;
         let any = cpu_run || gpu_run;
@@ -881,8 +920,8 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             running: any,
             threads: cpu_threads,
             gpu: gpu_run,
-            reason: work_reason(reason, &cpu_states),
-            gpu_reason: s.gpu.then(|| work_reason(gpu_reason, &[gpu_lane.watch.state])),
+            reason: work_reason(reason, &cpu_states, cpu_long_idle),
+            gpu_reason: s.gpu.then(|| work_reason(gpu_reason, &[gpu_lane.watch.state], gpu_lane.watch.long_idle())),
             rate: sum_opt(cpu_rate, gpu_rate),
             cpu_rate,
             gpu_rate,
@@ -984,6 +1023,36 @@ mod tests {
     }
 
     #[test]
+    fn work_watch_warns_after_long_idle_across_restarts() {
+        let w = |pid: u32| (pid, "qli-worker-AVX2".to_string());
+        let warned = |l: &[String]| l.iter().any(|x| x.starts_with("Seit 30 Minuten keine Arbeit vom Pool"));
+        let mut ww = WorkWatch::default();
+        let mut hits = 0;
+        // Erste Hälfte mit Client 1, dann Neustart durch die App (kurz angehalten), zweite Hälfte mit Client 2
+        for _ in 0..IDLE_WARN_TICKS / 2 {
+            hits += warned(&ww.update(Some(1), &[w(10)], Some(0.0), false)) as u32;
+        }
+        assert!(ww.update(None, &[], None, false).is_empty());
+        for _ in 0..IDLE_WARN_TICKS / 2 - 5 {
+            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), false)) as u32;
+        }
+        assert_eq!(ww.idle_ticks, IDLE_WARN_TICKS - 5, "Messung ohne Client zählt nicht, Neustart setzt nicht zurück");
+        assert!(!ww.long_idle());
+        for _ in 0..10 {
+            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), false)) as u32;
+        }
+        assert_eq!(hits, 1, "Hinweis genau einmal");
+        assert!(ww.long_idle());
+        assert_eq!(ww.state_name().as_deref(), Some("waiting_long"));
+        // Arbeit kommt: Zähler zurück, Anzeige wieder normal
+        for _ in 0..WORK_STATE_TICKS {
+            ww.update(Some(2), &[w(20)], Some(100.0), false);
+        }
+        assert_eq!(ww.idle_ticks, 0);
+        assert_eq!(ww.state_name().as_deref(), Some("working"));
+    }
+
+    #[test]
     fn manifest_interval_shorter_around_epoch_change() {
         use chrono::TimeZone;
         let at = |s: &str| chrono::Utc.from_utc_datetime(&chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap());
@@ -1050,9 +1119,10 @@ mod tests {
     #[test]
     fn work_reason_over_several_miners() {
         use monitor::WorkState::*;
-        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), Some(Working)]), "status.running");
-        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None]), "status.waiting_pool");
-        assert_eq!(work_reason("status.high_load", &[]), "status.high_load");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), Some(Working)], true), "status.running");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], false), "status.waiting_pool");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], true), "status.waiting_pool_long");
+        assert_eq!(work_reason("status.high_load", &[], true), "status.high_load");
     }
 
     #[test]

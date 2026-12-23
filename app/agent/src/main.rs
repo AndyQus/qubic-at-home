@@ -286,6 +286,7 @@ fn print_status(dir: &std::path::Path) {
             let state = match p["state"].as_str() {
                 Some("working") => "rechnet",
                 Some("waiting") => "wartet auf Arbeit vom Pool",
+                Some("waiting_long") => "seit über 30 Min. keine Arbeit vom Pool",
                 Some("no_worker") => "kein Rechenprozess",
                 _ => "startet",
             };
@@ -320,6 +321,7 @@ fn reason_text(key: &str) -> &str {
     match key {
         "status.running" => "rechnet",
         "status.waiting_pool" => "läuft, wartet auf Arbeit vom Pool (0 it/s)",
+        "status.waiting_pool_long" => "läuft, seit über 30 Min. keine Arbeit vom Pool: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens)",
         "status.split" => "Aufteilung geändert",
         "status.no_worker" => "läuft, aber kein Rechenprozess (siehe Log)",
         "status.paused_user" => "pausiert",
