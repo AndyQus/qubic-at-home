@@ -104,6 +104,15 @@ fn open_qubic_li_page() -> Res<()> {
     open_in_browser(QUBIC_LI_URL)
 }
 
+/// Rechner von qubic.li: was eine Rechenleistung in it/s ungefähr einbringt (Einstellungen › Info, beim qli-Client)
+const QUBIC_LI_EARNINGS_URL: &str = "https://platform.qubic.li/earnings";
+
+/// Öffnet den Ertragsrechner von qubic.li im Standardbrowser (feste Adresse, wie oben).
+#[tauri::command]
+fn open_qubic_li_earnings() -> Res<()> {
+    open_in_browser(QUBIC_LI_EARNINGS_URL)
+}
+
 /// Projekt, auf dem die Neuronen-Animation beruht (Nennung auf der Seite „Neuronen“)
 const CREDIT_URL: &str = "https://github.com/computor-tools/ann-visualizer";
 
@@ -873,7 +882,7 @@ pub fn run() {
             get_state, save_settings, setup, projects, server_get, profile, update_profile,
             transfer_code, claim, set_enabled, set_paused, payout_list, export_csv, miner_check_now, miner_log, miner_feed, open_console,
             servers_list, server_status, ssh_host_key, server_add, server_setup_like_pc, servers_sync, server_setup,
-            server_enabled, server_settings, server_miner_check, server_log, server_rename, server_follow_pc, server_remove, app_info, app_update, open_release_page, open_project_page, open_qubic_li_page, open_credit_page, open_server_page,
+            server_enabled, server_settings, server_miner_check, server_log, server_rename, server_follow_pc, server_remove, app_info, app_update, open_release_page, open_project_page, open_qubic_li_page, open_qubic_li_earnings, open_credit_page, open_server_page,
             qli_token_status, qli_token_set, lan_add, host_status, host_set_enabled, host_pair_start, host_pair_stop, host_remove_owner
         ])
         .setup(move |app| {

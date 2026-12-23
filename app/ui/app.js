@@ -911,6 +911,8 @@ $('p-team-pick').addEventListener('change', () => {
 
 $('open-project').addEventListener('click', async () => { try { await invoke('open_project_page'); } catch (e) { alert(e); } });
 $('open-qubic-li').addEventListener('click', async () => { try { await invoke('open_qubic_li_page'); } catch (e) { alert(e); } });
+// Ertragsrechner von qubic.li: was die eigenen it/s ungefähr einbringen
+$('open-qli-earnings').addEventListener('click', async () => { try { await invoke('open_qubic_li_earnings'); } catch (e) { alert(e); } });
 // Seite „Neuronen“: Projekt von Christos Dukakis, auf dem die Animation beruht
 $('viz-credit').addEventListener('click', async () => { try { await invoke('open_credit_page'); } catch (e) { alert(e); } });
 // Webseite des eingestellten Servers im Browser öffnen (Info-Tab, Weltkarte, Rangliste); data-server-tab wählt den Bereich

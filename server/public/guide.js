@@ -169,7 +169,10 @@ sudo apt install ./Qubic*_amd64.deb</pre>
           <li><b>Ändern:</b> zwischen <i>Für mich</i> und <i>Für ein Projekt</i> wechseln oder die Adresse ändern.</li>
           <li><b>Kerne verteilen:</b> mit <b>+ Empfänger</b> bis zu zwei weitere Empfänger mit fester Kernzahl hinzufügen.</li>
           <li><b>Den Entwickler unterstützen:</b> die Zahl der Kerne für den Entwickler einstellen, auch 0.</li></ul>
-        <p>Klicke danach auf <b>Speichern</b>.</p>`,
+        <p>Klicke danach auf <b>Speichern</b>.</p>
+        <h3>Was bringt das?</h3>
+        <p>Wie viel eine Rechenleistung ungefähr einbringt, zeigt der Ertragsrechner von qubic.li: <a href="https://platform.qubic.li/earnings" target="_blank" rel="noopener">platform.qubic.li/earnings</a>. Gib dort die Leistung in <b>it/s</b> ein, die Qubic@home auf der Startseite anzeigt. In der App kommst du unter <b>Einstellungen › Info</b> mit <b>Rechner bei qubic.li</b> direkt dorthin.</p>
+        <p>So kannst du abschätzen, ob sich das Rechnen <i>für dich</i> lohnt oder ob du die Belohnung lieber <i>einem Projekt</i> gibst: Das Projekt bekommt für dieselbe Leistung denselben Betrag. Die Werte sind Schätzungen von qubic.li und schwanken mit dem Netzwerk und dem Kurs; den Strom rechnet der Rechner nicht mit.</p>`,
         img(L, '7-settings-recipients.png', 'Einstellungen: Für wen')))
       + S('more', row(`
         <p>Unter <b>Meine Rechner</b> steuerst du von einem PC aus weitere Rechner:</p>
@@ -293,7 +296,10 @@ sudo apt install ./Qubic*_amd64.deb</pre>
           <li><b>Change:</b> switch between <i>For me</i> and <i>For a project</i> or change the address.</li>
           <li><b>Split cores:</b> add up to two more recipients with a fixed number of cores via <b>+ Recipient</b>.</li>
           <li><b>Support the developer:</b> set the number of cores for the developer, 0 is fine too.</li></ul>
-        <p>Then click <b>Save</b>.</p>`,
+        <p>Then click <b>Save</b>.</p>
+        <h3>What does it earn?</h3>
+        <p>The qubic.li earnings calculator shows roughly what a given performance earns: <a href="https://platform.qubic.li/earnings" target="_blank" rel="noopener">platform.qubic.li/earnings</a>. Enter the performance in <b>it/s</b> that Qubic@home shows on its home page. In the app, <b>Settings › Info</b> › <b>Calculator at qubic.li</b> takes you there directly.</p>
+        <p>This helps you judge whether computing <i>for yourself</i> is worth it or whether you would rather give the reward <i>to a project</i>: the project receives the same amount for the same performance. The figures are estimates by qubic.li and vary with the network and the price; electricity costs are not included.</p>`,
         img(L, '7-settings-recipients.png', 'Settings: recipients')))
       + S('more', row(`
         <p>Under <b>My computers</b> you control further computers from one PC:</p>

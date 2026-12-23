@@ -163,6 +163,7 @@
     open_release_page: () => { window.open('https://github.com/AndyQus/qubic-at-home/releases/latest', '_blank', 'noopener'); },
     open_project_page: () => { window.open('https://github.com/AndyQus/qubic-at-home', '_blank', 'noopener'); },
     open_qubic_li_page: () => { window.open('https://platform.qubic.li', '_blank', 'noopener'); },
+    open_qubic_li_earnings: () => { window.open('https://platform.qubic.li/earnings', '_blank', 'noopener'); },
     open_credit_page: () => { window.open('https://github.com/computor-tools/ann-visualizer', '_blank', 'noopener'); },
     open_server_page: ({ tab }) => { window.open(`${SERVER}/${tab ? '#' + tab : ''}`, '_blank', 'noopener'); },
     export_csv: () => {
