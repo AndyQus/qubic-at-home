@@ -126,6 +126,22 @@ pub fn from_legacy(shares: &[Share], primary: Option<&str>, threads: u32, dev_co
     alloc
 }
 
+/// Kürzel, die die App selbst vergibt (für mich, Entwickler); ein Projekt darf sie nicht tragen
+pub const RESERVED_SHORTS: [&str; 4] = ["ICH", "YOU", "ENT", "DEV"];
+
+/// Kürzel eines Projekts fürs Protokoll. Vorrang hat das feste Kürzel aus der signierten Projektliste (`short`,
+/// 1–5 Großbuchstaben oder Ziffern), wenn es gültig, nicht reserviert und noch frei ist. Sonst wird es aus dem Namen
+/// gebildet (siehe `short_name`).
+pub fn project_short(fixed: Option<&str>, name: &str, taken: &[String]) -> String {
+    if let Some(f) = fixed {
+        let ok = (1..=SHORT_LEN).contains(&f.len()) && f.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+        if ok && !RESERVED_SHORTS.contains(&f) && !taken.iter().any(|t| t == f) {
+            return f.to_string();
+        }
+    }
+    short_name(name, taken)
+}
+
 /// Kurzname eines Projekts fürs Protokoll: bis zu fünf Buchstaben oder Ziffern, groß. Ist das Kürzel schon vergeben
 /// (zwei Projekte mit gleichem Anfang), ersetzt eine Ziffer das letzte Zeichen: `SOLAR`, `SOLA2`.
 pub fn short_name(name: &str, taken: &[String]) -> String {
@@ -200,5 +216,17 @@ mod tests {
         assert_eq!(short_name("Q", &["Q".into()]), "Q2");
         assert_eq!(short_name("  ", &[]), "PRJ");
         assert_eq!(short_name("ä-Team", &[]), "ÄTEAM");
+    }
+
+    #[test]
+    fn fixed_short_from_project_list_wins() {
+        assert_eq!(project_short(Some("CORE"), "Qubic Core-Entwicklerteam", &[]), "CORE");
+        assert_eq!(project_short(Some("CHURC"), "Qubic Church", &["CORE".into()]), "CHURC");
+        // ohne, ungültig, reserviert oder schon vergeben: aus dem Namen
+        assert_eq!(project_short(None, "Qubic Church", &[]), "QUBIC");
+        assert_eq!(project_short(Some("core"), "Qubic Church", &[]), "QUBIC");
+        assert_eq!(project_short(Some("TOOLONG"), "Qubic Church", &[]), "QUBIC");
+        assert_eq!(project_short(Some("ICH"), "Qubic Church", &[]), "QUBIC");
+        assert_eq!(project_short(Some("CORE"), "Qubic Church", &["CORE".into()]), "QUBIC");
     }
 }

@@ -154,7 +154,7 @@ Under *Settings › Recipients* you distribute the released cores (set under *Ho
 
 Example with 12 released cores: project A 2, project B 2, developer 1, leaving 7 cores for you.
 
-On the home page *Split* shows the distribution and below it one line per miner: for whom, how many cores (or graphics card), whether it is computing or waiting for pool work, and its performance. In the log, each line ends with the miner it belongs to, e.g. `| CPU·ME`, `| CPU·SOLAR` (the first five characters of the project) or `| GPU·DEV` (developer). Lines with `[Qubic@home]` are written by the app; the rest come from the qli client.
+On the home page *Split* shows the distribution and below it one line per miner: for whom, how many cores (or graphics card), whether it is computing or waiting for pool work, and its performance. In the log, each line ends with the miner it belongs to, e.g. `| CPU·YOU`, `| CPU·CORE` (the project's short code, at most five characters; which project has which code is shown on the server's web page under the *Projects* tab) or `| GPU·DEV` (developer). Lines with `[Qubic@home]` are written by the app; the rest come from the qli client.
 
 **Why not percentages of computing time any more?** Previously a single miner switched between recipients. After every switch it had to rejoin the pool queue and often waited minutes to over an hour for work. With one miner per recipient there are no more switches. The app converts old percentage settings to cores on first start.
 

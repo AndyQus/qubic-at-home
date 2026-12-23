@@ -154,7 +154,7 @@ Unter *Einstellungen > Für wen* verteilst du die freigegebenen Kerne (unter *Wi
 
 Beispiel mit 12 freigegebenen Kernen: Projekt A 2, Projekt B 2, Entwickler 1, also bleiben 7 Kerne für dich.
 
-Auf der Startseite steht unter *Aufgeteilt* die Verteilung und darunter je Miner eine Zeile: für wen, wie viele Kerne (oder Grafikkarte), ob er rechnet oder auf Arbeit vom Pool wartet, und seine Leistung. Im Protokoll steht am Ende jeder Zeile, zu welchem Miner sie gehört, z. B. `| CPU·ICH`, `| CPU·SOLAR` (die ersten fünf Zeichen des Projekts) oder `| GPU·ENT` (Entwickler). Zeilen mit `[Qubic@home]` schreibt die App selbst, die übrigen kommen vom qli-Client.
+Auf der Startseite steht unter *Aufgeteilt* die Verteilung und darunter je Miner eine Zeile: für wen, wie viele Kerne (oder Grafikkarte), ob er rechnet oder auf Arbeit vom Pool wartet, und seine Leistung. Im Protokoll steht am Ende jeder Zeile, zu welchem Miner sie gehört, z. B. `| CPU·ICH`, `| CPU·CORE` (das Kürzel des Projekts, höchstens fünf Zeichen; welches Projekt welches Kürzel hat, steht auf der Webseite des Servers im Tab *Projekte*) oder `| GPU·ENT` (Entwickler). Zeilen mit `[Qubic@home]` schreibt die App selbst, die übrigen kommen vom qli-Client.
 
 **Warum nicht mehr nach Prozent der Rechenzeit?** Früher wechselte ein einzelner Miner zwischen den Empfängern. Nach jedem Wechsel musste er sich beim Pool neu anstellen und wartete oft Minuten bis über eine Stunde auf Arbeit. Mit einem Miner je Empfänger gibt es keinen Wechsel mehr. Alte Einstellungen in Prozent übernimmt die App beim ersten Start in Kerne.
 

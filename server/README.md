@@ -144,9 +144,9 @@ npm test
 
 ## Adding new projects (also via pull request)
 
-1. Add an entry to `projekte.json`: `id`, `name`, `description_de`, `description_en`, `website` (https only), `address` (public Qubic ID, 60 uppercase letters). If the address is not yet known, leave `address` empty: the project will then appear on the web page only with "Address to follow", not in the app.
+1. Add an entry to `projekte.json`: `id`, `name`, `short` (short code in the app log: 1–5 uppercase letters or digits, unique, not `ICH`, `YOU`, `ENT` or `DEV`; required except for the developer entry; shown on the web page next to the project name), `description_de`, `description_en`, `website` (https only), `address` (public Qubic ID, 60 uppercase letters). If the address is not yet known, leave `address` empty: the project will then appear on the web page only with "Address to follow", not in the app.
 2. Community suggestions come as a pull request with exactly this change. Before merging, verify that the address really belongs to the project (evidence e.g. from the official website or a channel of the project).
-3. After merging, run `npm run setup`. Only this step signs the list with the private key; a pull request alone cannot put an address into the app.
+3. After merging, run `npm run projects:sign` (signs only the project list; `npm run setup` also signs the miner directory). Only this step signs the list with the private key; a pull request alone cannot put an address into the app.
 4. Copy the `config/` folder to the server. The server reloads the list every minute.
 
 To link to suggestions from the web page, set `PROJECT_SUBMIT_URL` in `.env` (e.g. the address of the public repository).

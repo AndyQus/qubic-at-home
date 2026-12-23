@@ -31,9 +31,9 @@ before(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ah-'));
   projectKey = generateKeyPairSync('ed25519');
   const projects = [
-    { id: 'qubic-at-home', name: 'Qubic@home', address: ADDR_PROJECT },
+    { id: 'qubic-at-home', name: 'Qubic@home', address: ADDR_PROJECT, short: 'QAH' },
     { id: 'entwickler', name: 'Entwickler', address: ADDR_PROJECT, developer: true },
-    { id: 'andyqus', name: 'andyqus', address: 'D'.repeat(60) },
+    { id: 'andyqus', name: 'andyqus', address: 'D'.repeat(60), short: '<b>x' },
   ];
   const payload = JSON.stringify(projects);
   const signature = sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64');
@@ -297,6 +297,25 @@ test('Unterstützer je Projekt: angemeldete Geräte und die, die gerade rechnen'
   const res = await fetch(`http://127.0.0.1:${s.address().port}/v1/projects/overview`).then((x) => x.json());
   s.close();
   assert.deepEqual(res.projects.find((p) => p.id === 'qubic-at-home').supporters, { devices: 2, active: 1 });
+  // Kürzel im Protokoll: nur in gültiger Form an die Webseite
+  assert.equal(res.projects.find((p) => p.id === 'qubic-at-home').short, 'QAH');
+  assert.equal(res.projects.find((p) => p.id === 'andyqus').short, null);
+});
+
+test('Projektliste: Kürzel sind Pflicht, gültig, eindeutig und nicht reserviert', async () => {
+  const { checkProjects } = await import('../scripts/setup.js');
+  const dev = { id: 'entwickler', name: 'Dev', developer: true, address: 'B'.repeat(60) };
+  const ok = checkProjects([dev, { id: 'a', name: 'A', short: 'CORE', address: 'C'.repeat(60) }, { id: 'b', name: 'B', short: 'CHURC', address: '' }]);
+  assert.deepEqual(ok.errors, []);
+  assert.equal(ok.list.length, 2);
+  assert.equal(ok.pending.length, 1);
+  const err = (p) => checkProjects([dev, { id: 'x', name: 'X', address: 'C'.repeat(60), ...p }]).errors.join(' ');
+  assert.match(err({}), /Kürzel fehlt/);
+  assert.match(err({ short: 'core' }), /ungültig/);
+  assert.match(err({ short: 'TOOLONG' }), /ungültig/);
+  assert.match(err({ short: 'ENT' }), /reserviert/);
+  const dup = checkProjects([dev, { id: 'a', name: 'A', short: 'CORE', address: 'C'.repeat(60) }, { id: 'b', name: 'B', short: 'CORE', address: '' }]);
+  assert.match(dup.errors.join(' '), /hat schon "a"/);
 });
 
 test('Projekt ohne Adresse erscheint nur in der Übersicht, mit "Adresse folgt"', async () => {

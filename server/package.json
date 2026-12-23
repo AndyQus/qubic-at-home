@@ -9,6 +9,7 @@
     "start": "node --no-warnings src/index.js",
     "test": "node --no-warnings --test",
     "setup": "node scripts/setup.js",
-    "miner:release": "node scripts/miner-release.js"
+    "miner:release": "node scripts/miner-release.js",
+    "projects:sign": "node scripts/projects-sign.js"
   }
 }

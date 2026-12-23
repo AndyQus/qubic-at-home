@@ -32,6 +32,9 @@
   .stats b { font-size: 16px; font-weight: 600; }
   .links { margin-top: 12px; display: flex; gap: 16px; font-size: 14px; }
   a { color: #7FB2FF; }
+  .short { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; font-weight: 600; color: #3DDC97; background: #0E131C; border: 1px solid #2B5A47; border-radius: 6px; padding: 2px 8px; vertical-align: middle; margin-left: 8px; }
+  .legend { font-size: 13px; line-height: 1.6; }
+  .legend code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #E6EDF5; background: #0E131C; border: 1px solid #243044; border-radius: 6px; padding: 1px 6px; }
   .pending { display: inline-block; color: #9FB3C8; border: 1px dashed #4A6285; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .muted { color: #9FB3C8; font-size: 12px; }
   .tabs { display: flex; gap: 4px; margin: 28px 0 16px; border-bottom: 1px solid #243044; overflow-x: auto; scrollbar-width: thin; }
@@ -140,6 +143,7 @@
   </section>
   <section role="tabpanel" id="panel-projects" aria-labelledby="tab-projects" hidden>
   <p data-i18n="projects_intro"></p>
+  <p class="muted legend" id="legend"></p>
   <div class="projects" id="projects"></div>
   <div class="card" style="margin-top:12px">
     <div class="label" data-i18n="submit_title"></div>
@@ -168,8 +172,10 @@ const TEXT = {
         no_projects: 'Noch keine Projekte.', address: 'Öffentliche Qubic-ID', copy: 'Kopieren', copied: 'Kopiert',
         pending: 'Adresse folgt – noch nicht in der App wählbar', supporters: 'Angemeldete Geräte', supporters_active: 'Rechnen gerade',
         website: 'Webseite',
+        short_title: 'Kürzel im Protokoll der App',
+        legend: 'Im Protokoll der App endet jede Zeile mit Teil und Empfänger, z. B. <code>| CPU·CORE</code>. Dabei steht <code>ICH</code> für dich selbst, <code>ENT</code> für den Entwickler und das grüne Kürzel am Projektnamen für das Projekt (in der englischen App <code>YOU</code> und <code>DEV</code>).',
         submit_title: 'Projekt vorschlagen',
-        submit_text: 'Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request vor: einen Eintrag in server/projekte.json mit Name, kurzer Beschreibung, Webseite und öffentlicher Qubic-ID. Nach der Prüfung wird die Liste neu signiert und erscheint hier und in der App.',
+        submit_text: 'Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request vor: einen Eintrag in server/projekte.json mit Name, Kürzel (höchstens 5 Zeichen), kurzer Beschreibung, Webseite und öffentlicher Qubic-ID. Nach der Prüfung wird die Liste neu signiert und erscheint hier und in der App.',
         submit_link: 'Zum Repository',
         guide: 'Anleitung',
         map: 'Weltkarte', map_label: 'Weltkarte der Teilnehmer der letzten 24 Stunden nach Land', country: 'Land', participants: 'Teilnehmer',
@@ -186,8 +192,10 @@ const TEXT = {
         no_projects: 'No projects yet.', address: 'Public Qubic ID', copy: 'Copy', copied: 'Copied',
         pending: 'Address coming soon – not yet selectable in the app', supporters: 'Registered devices', supporters_active: 'Mining right now',
         website: 'Website',
+        short_title: 'Short code in the app log',
+        legend: 'In the app log, every line ends with part and recipient, e.g. <code>| CPU·CORE</code>. <code>YOU</code> stands for yourself, <code>DEV</code> for the developer, and the green code next to a project name for that project (in the German app <code>ICH</code> and <code>ENT</code>).',
         submit_title: 'Suggest a project',
-        submit_text: 'Know a project that deserves support? Suggest it via pull request: an entry in server/projekte.json with name, short description, website and public Qubic ID. After review, the list is re-signed and appears here and in the app.',
+        submit_text: 'Know a project that deserves support? Suggest it via pull request: an entry in server/projekte.json with name, short code (up to 5 characters), short description, website and public Qubic ID. After review, the list is re-signed and appears here and in the app.',
         submit_link: 'Go to repository',
         guide: 'Guide',
         map: 'World map', map_label: 'World map of participants in the last 24 hours by country', country: 'Country', participants: 'Participants',
@@ -230,7 +238,8 @@ function renderProjects(ov) {
       body = support + `<div class="addr"><span class="muted">${esc(t('address'))}</span><code>${esc(p.address)}</code>
           <button type="button" data-copy="${esc(p.address)}">${esc(t('copy'))}</button></div>`;
     }
-    return `<div class="card project"><h3>${esc(p.name)}</h3><p>${esc(desc)}</p>${body}${links ? `<div class="links">${links}</div>` : ''}</div>`;
+    const short = p.short ? `<span class="short" title="${esc(t('short_title'))}">${esc(p.short)}</span>` : '';
+    return `<div class="card project"><h3>${esc(p.name)}${short}</h3><p>${esc(desc)}</p>${body}${links ? `<div class="links">${links}</div>` : ''}</div>`;
   }).join('');
 }
 
@@ -274,6 +283,7 @@ function render() {
     ? tm.teams.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
     : `<tr><td colspan="3">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
+  $('legend').innerHTML = t('legend'); // fester Text aus TEXT, keine Daten
   renderMap(map);
   if (!$('panel-guide').hidden && window.renderGuide) window.renderGuide($('panel-guide'), lang);
   $('submit').innerHTML = ov?.submitUrl ? `<a href="${esc(ov.submitUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('submit_link'))}</a>` : '';

@@ -29,6 +29,10 @@ const say = (s) => console.log(s);
 const fail = (s) => { console.error(`\n✗ ${s}`); process.exit(1); };
 
 export const isQubicId = (s) => /^[A-Z]{60}$/.test(s);
+// Kürzel eines Projekts im Protokoll der App: 1–5 Großbuchstaben oder Ziffern. Für dich und den Entwickler
+// vergibt die App eigene Kürzel, die deshalb nicht als Projektkürzel erlaubt sind.
+export const SHORT_RE = /^[A-Z0-9]{1,5}$/;
+export const RESERVED_SHORTS = ['ICH', 'YOU', 'ENT', 'DEV'];
 export const looksLikeSeed = (s) => /^[a-z]{55}$/.test(s.trim());
 
 export function signPayload(obj, privateJwk) {
@@ -92,6 +96,52 @@ async function askAddress() {
   return a.trim();
 }
 
+// Prüft projekte.json und schreibt die signierten Listen nach config/ (mit Adresse: projects.json, für die App;
+// ohne Adresse: projects-pending.json, nur für die Webseite). Bricht bei Fehlern ab.
+export function checkProjects(all) {
+  const errors = [];
+  const notes = [];
+  if (!Array.isArray(all)) return { errors: ['projekte.json muss eine Liste sein.'], notes, list: [], pending: [] };
+  const seen = new Map();
+  for (const p of all) {
+    if (p.developer === true) continue; // Entwickler: Kürzel ENT/DEV vergibt die App
+    const short = p.short;
+    if (!short) { errors.push(`Projekt "${p.id}": Kürzel fehlt ("short", 1–5 Großbuchstaben oder Ziffern, z. B. "CORE").`); continue; }
+    if (!SHORT_RE.test(short)) { errors.push(`Projekt "${p.id}": Kürzel "${short}" ungültig (1–5 Großbuchstaben A–Z oder Ziffern).`); continue; }
+    if (RESERVED_SHORTS.includes(short)) { errors.push(`Projekt "${p.id}": Kürzel "${short}" ist für die App reserviert (${RESERVED_SHORTS.join(', ')}).`); continue; }
+    if (seen.has(short)) errors.push(`Projekt "${p.id}": Kürzel "${short}" hat schon "${seen.get(short)}".`);
+    seen.set(short, p.id);
+  }
+  // Leere Adresse = noch nicht bekannt: Projekt nur auf der Webseite. Eine falsch eingetragene Adresse ist ein Fehler.
+  const pending = all.filter((p) => !(p.address || '').trim());
+  for (const p of pending) notes.push(`Projekt "${p.id}" hat noch keine Adresse. Es erscheint nicht in der App, auf der Webseite mit „Adresse folgt“.`);
+  const list = all.filter((p) => (p.address || '').trim());
+  for (const p of list) {
+    if (looksLikeSeed(p.address)) errors.push(`Projekt "${p.id}": Das ist ein Seed! Bitte die öffentliche Adresse verwenden.`);
+    else if (!isQubicId(p.address)) errors.push(`Projekt "${p.id}": Adresse ungültig.`);
+  }
+  if (list.length === 0) errors.push('Kein Projekt mit gültiger Adresse in projekte.json.');
+  const devs = list.filter((p) => p.developer === true);
+  if (devs.length > 1) errors.push('Nur ein Projekt darf "developer": true haben.');
+  if (devs.length === 0) notes.push('Kein Eintrag mit "developer": true – der Entwickler-Anteil in der App ist dann aus.');
+  return { errors, notes, list, pending };
+}
+
+export function signProjects(jwk, listFile = join(SERVER, 'projekte.json')) {
+  let all;
+  try { all = JSON.parse(readFileSync(listFile, 'utf8')); } catch (e) { fail(`projekte.json ist kein gültiges JSON: ${e.message}`); }
+  const { errors, notes, list, pending } = checkProjects(all);
+  for (const n of notes) say(`  Hinweis: ${n}`);
+  if (errors.length) fail(errors.join('\n  '));
+  mkdirSync(join(SERVER, 'config'), { recursive: true });
+  writeFileSync(join(SERVER, 'config', 'projects.json'), JSON.stringify(signPayload(list, jwk), null, 2));
+  say(`✓ Projektliste signiert (${list.length} Projekt${list.length === 1 ? '' : 'e'})`);
+  // Projekte ohne Adresse: nur zur Vorstellung auf der Webseite, ebenfalls signiert, nie in der App.
+  const preview = pending.map(({ id, name, short, description_de, description_en, website }) => ({ id, name, short, description_de, description_en, website }));
+  writeFileSync(join(SERVER, 'config', 'projects-pending.json'), JSON.stringify(signPayload(preview, jwk), null, 2));
+  if (preview.length) say(`✓ ${preview.length} Projekt${preview.length === 1 ? '' : 'e'} ohne Adresse für die Webseite signiert`);
+}
+
 async function main() {
   say('Qubic@home – Einrichtung\n');
 
@@ -125,7 +175,7 @@ async function main() {
       },
       {
         // Adresse wird nachgetragen. Solange sie leer ist, bleibt das Projekt aus der signierten Liste draußen.
-        id: 'core-dev', name: 'Qubic Core-Entwicklerteam',
+        id: 'core-dev', name: 'Qubic Core-Entwicklerteam', short: 'CORE',
         description_de: 'Das Core-Team entwickelt die Grundlage des Qubic-Netzwerks: die Node-Software, das Protokoll und Aigarth. Ohne diese Arbeit gäbe es keine Epochen, keine Rechenaufgaben und keine Belohnungen für Miner. Wer das Team unterstützt, hilft dabei, dass Qubic sicher, offen und unabhängig weiterentwickelt wird.',
         description_en: 'The core team builds the foundation of the Qubic network: the node software, the protocol and Aigarth. Without their work there would be no epochs, no computing tasks and no rewards for miners. Supporting the team helps keep Qubic secure, open and independently developed.',
         address: '', website: 'https://qubic.org',
@@ -134,26 +184,7 @@ async function main() {
     writeFileSync(listFile, JSON.stringify(list, null, 2));
     say(`✓ Projektliste angelegt: ${listFile} (weitere Projekte kannst du dort später eintragen)`);
   }
-  let all;
-  try { all = JSON.parse(readFileSync(listFile, 'utf8')); } catch (e) { fail(`projekte.json ist kein gültiges JSON: ${e.message}`); }
-  // Leere Adresse = noch nicht bekannt: Projekt wird übersprungen. Eine falsch eingetragene Adresse ist ein Fehler.
-  const pending = all.filter((p) => !(p.address || '').trim());
-  for (const p of pending) say(`  Hinweis: Projekt "${p.id}" hat noch keine Adresse. Es erscheint nicht in der App, auf der Webseite mit „Adresse folgt“.`);
-  const list = all.filter((p) => (p.address || '').trim());
-  for (const p of list) {
-    if (looksLikeSeed(p.address)) fail(`Projekt "${p.id}": Das ist ein Seed! Bitte die öffentliche Adresse verwenden.`);
-    if (!isQubicId(p.address)) fail(`Projekt "${p.id}": Adresse ungültig.`);
-  }
-  if (list.length === 0) fail('Kein Projekt mit gültiger Adresse in projekte.json.');
-  const devs = list.filter((p) => p.developer === true);
-  if (devs.length > 1) fail('Nur ein Projekt darf "developer": true haben.');
-  if (devs.length === 0) say('  Hinweis: Kein Eintrag mit "developer": true – der Entwickler-Anteil in der App ist dann aus.');
-  writeFileSync(join(SERVER, 'config', 'projects.json'), JSON.stringify(signPayload(list, jwk), null, 2));
-  say(`✓ Projektliste signiert (${list.length} Projekt${list.length === 1 ? '' : 'e'})`);
-  // Projekte ohne Adresse: nur zur Vorstellung auf der Webseite, ebenfalls signiert, nie in der App.
-  const preview = pending.map(({ id, name, description_de, description_en, website }) => ({ id, name, description_de, description_en, website }));
-  writeFileSync(join(SERVER, 'config', 'projects-pending.json'), JSON.stringify(signPayload(preview, jwk), null, 2));
-  if (preview.length) say(`✓ ${preview.length} Projekt${preview.length === 1 ? '' : 'e'} ohne Adresse für die Webseite signiert`);
+  signProjects(jwk, listFile);
 
   // 4. Öffentlichen Schlüssel eintragen
   setEnv(join(SERVER, '.env'), 'PROJECTS_PUBLIC_KEY', pub);

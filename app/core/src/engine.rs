@@ -308,12 +308,16 @@ impl Core {
         hit.and_then(|p| p["address"].as_str()).filter(|a| a.len() == 60).map(str::to_string)
     }
 
-    /// Name eines Projekts aus der geprüften Liste (für das Kürzel im Protokoll)
-    fn project_name(&self, id: &str) -> String {
-        self.projects.lock().unwrap().iter().find(|p| p["id"] == id).and_then(|p| p["name"].as_str()).unwrap_or(id).to_string()
+    /// Name und festes Kürzel (`short`) eines Projekts aus der geprüften Liste (für das Kürzel im Protokoll)
+    fn project_name(&self, id: &str) -> (String, Option<String>) {
+        let projects = self.projects.lock().unwrap();
+        let p = projects.iter().find(|p| p["id"] == id);
+        let name = p.and_then(|p| p["name"].as_str()).unwrap_or(id).to_string();
+        (name, p.and_then(|p| p["short"].as_str()).map(str::to_string))
     }
 
-    /// Kürzel im Protokoll für einen Empfänger: ICH/YOU, ENT/DEV oder bis zu fünf Zeichen des Projektnamens
+    /// Kürzel im Protokoll für einen Empfänger: ICH/YOU, ENT/DEV oder das Kürzel des Projekts aus der Liste
+    /// (fehlt es, bis zu fünf Zeichen des Projektnamens)
     fn short_names(&self, s: &Settings, en: bool) -> Vec<(String, String)> {
         let mut keys: Vec<String> = s.primary().into_iter().collect();
         keys.extend(s.alloc.iter().map(|a| a.target.clone()));
@@ -321,7 +325,10 @@ impl Core {
         for k in keys {
             let short = match k.as_str() {
                 "self" => (if en { "YOU" } else { "ICH" }).to_string(),
-                _ => split::short_name(&self.project_name(&k), &out.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>()),
+                _ => {
+                    let (name, fixed) = self.project_name(&k);
+                    split::project_short(fixed.as_deref(), &name, &out.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>())
+                }
             };
             out.push((k, short));
         }
@@ -767,7 +774,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             let name = match key {
                 "self" => String::new(),
                 split::DEV_KEY => (if en { "developer" } else { "Entwickler" }).to_string(),
-                id => core.project_name(id),
+                id => core.project_name(id).0,
             };
             Plan { name, address, token, identity, alias }
         };

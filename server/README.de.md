@@ -144,9 +144,9 @@ npm test
 
 ## Neue Projekte aufnehmen (auch per Pull Request)
 
-1. Eintrag in `projekte.json` ergänzen: `id`, `name`, `description_de`, `description_en`, `website` (nur https), `address` (öffentliche Qubic-ID, 60 Großbuchstaben). Ist die Adresse noch unbekannt, `address` leer lassen: Das Projekt erscheint dann nur auf der Webseite mit „Adresse folgt“, nicht in der App.
+1. Eintrag in `projekte.json` ergänzen: `id`, `name`, `short` (Kürzel im Protokoll der App: 1–5 Großbuchstaben oder Ziffern, eindeutig, nicht `ICH`, `YOU`, `ENT` oder `DEV`; Pflicht außer beim Entwickler-Eintrag; steht auf der Webseite am Projektnamen), `description_de`, `description_en`, `website` (nur https), `address` (öffentliche Qubic-ID, 60 Großbuchstaben). Ist die Adresse noch unbekannt, `address` leer lassen: Das Projekt erscheint dann nur auf der Webseite mit „Adresse folgt“, nicht in der App.
 2. Vorschläge aus der Community kommen als Pull Request mit genau dieser Änderung. Vor dem Merge prüfen, ob die Adresse wirklich zum Projekt gehört (Nachweis z. B. über die offizielle Webseite oder einen Kanal des Projekts).
-3. Nach dem Merge `npm run setup` ausführen. Erst dieser Schritt signiert die Liste mit dem privaten Schlüssel; ein Pull Request allein kann also keine Adresse in die App bringen.
+3. Nach dem Merge `npm run projects:sign` ausführen (signiert nur die Projektliste; `npm run setup` signiert zusätzlich das Miner-Verzeichnis). Erst dieser Schritt signiert die Liste mit dem privaten Schlüssel; ein Pull Request allein kann also keine Adresse in die App bringen.
 4. Den Ordner `config/` auf den Server kopieren. Der Server lädt die Liste jede Minute neu.
 
 Damit die Webseite auf die Vorschläge verlinkt, `PROJECT_SUBMIT_URL` in `.env` setzen (z. B. die Adresse des öffentlichen Repositorys).

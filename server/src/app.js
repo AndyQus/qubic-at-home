@@ -134,16 +134,18 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
     'GET /v1/projects/overview': () => {
       const support = projectSupport(db, cfg.activeMinutes);
       const safeUrl = (u) => (/^https:\/\//.test(u ?? '') ? u : null);
+      // Kürzel im Protokoll der App (1–5 Großbuchstaben/Ziffern), sonst null
+      const safeShort = (s) => (/^[A-Z0-9]{1,5}$/.test(s ?? '') ? s : null);
       return {
         submitUrl: safeUrl(cfg.projectSubmitUrl),
         projects: publicProjects(getProjects()).map((p) => ({
           id: p.id, name: p.name, description_de: p.description_de ?? '', description_en: p.description_en ?? '',
-          website: safeUrl(p.website),
+          website: safeUrl(p.website), short: safeShort(p.short),
           address: p.address,
           supporters: support[p.id] ?? { devices: 0, active: 0 },
         })).concat(getPending().map((p) => ({
           id: p.id, name: p.name, description_de: p.description_de ?? '', description_en: p.description_en ?? '',
-          website: safeUrl(p.website), address: null, pending: true,
+          website: safeUrl(p.website), short: safeShort(p.short), address: null, pending: true,
         }))),
       };
     },
