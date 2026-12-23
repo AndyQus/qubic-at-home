@@ -101,7 +101,7 @@ cd app/src-tauri && AH_IT_SSH_HOST=… AH_IT_SSH_USER=… AH_IT_SSH_PASSWORD=…
 ## Security
 
 - The app never asks for a seed and warns immediately if someone pastes one.
-- The qli client is only loaded when the miner directory from the server is signed with the embedded key and the SHA-256 of the file matches.
+- The qli client is only loaded when the miner directory from the server is signed with the embedded key, or when a newer version comes exactly from the qli releases on GitHub (`api.rs`, `MinerManifest::from_github`), and the SHA-256 of the file matches.
 - Archives are unpacked so that no file can land outside the target folder.
 - Other users' names are never inserted as raw HTML.
 - No silent mode: the tray icon is always present.

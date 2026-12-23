@@ -259,7 +259,32 @@ function minerNoteText(st) {
   if (u && Date.now() / 1000 - u.at < 24 * 3600) return { done: true, text: t('miner.updated').replace('{from}', u.from).replace('{to}', u.to) };
   return null;
 }
+// Neuer qli-Client: Abzeichen auf der Startseite neben dem Hinweis auf eine neue App-Version. Die App installiert
+// ihn selbst (signiert freigegeben oder direkt aus den qli-Releases), das Abzeichen zeigt nur an, dass es ihn gibt.
+// Quellen: die Version, die die App gerade installiert (miner_target), und die neueste bei qli (Server).
+let minerStatus = null; // Antwort von /v1/miner/status; null = noch nicht geladen
+const newerVersion = (a, b) => {
+  const pa = String(a).split('.').map(Number); const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; }
+  return false;
+};
+async function checkMinerLatest() {
+  try { minerStatus = await invoke('server_get', { path: '/v1/miner/status' }); } catch { /* Server nicht erreichbar: letzter Stand bleibt */ }
+  renderMinerBadge(state.status);
+}
+function renderMinerBadge(st) {
+  const running = st?.miner_version;
+  const newest = [st?.miner_target, minerStatus?.latest?.version].filter(Boolean)
+    .reduce((a, v) => (!a || newerVersion(v, a) ? v : a), null);
+  const show = !!(running && newest && newerVersion(newest, running));
+  $('start-miner-update').hidden = !show;
+  if (!show) return;
+  const pflicht = (newest === st.miner_target ? st.miner_mandatory : minerStatus?.latest?.mandatory) ? ` ${t('miner.mandatory')}` : '';
+  $('start-miner-update').textContent = `${t('miner.available').replace('{v}', newest)}${pflicht} ›`;
+}
+$('start-miner-update').addEventListener('click', () => { show('settings'); showSettingsTab('info'); });
 function renderMinerNote(st) {
+  renderMinerBadge(st);
   const n = minerNoteText(st);
   $('miner-note').hidden = !n;
   if (!n) return;
@@ -824,14 +849,16 @@ async function loadSettings() {
   invoke('server_get', { path: '/health' }).then((h) => { $('info-server-state').textContent = h.ok ? t('info.reachable') : t('err.server'); $('info-server-state').className = h.ok ? 'accent' : 'warntext'; })
     .catch(() => { $('info-server-state').textContent = t('err.server'); $('info-server-state').className = 'warntext'; });
 }
-// Neueste Version bei qli (GitHub) und ob sie schon freigegeben ist. Nur zur Information.
+// Neueste Version bei qli (GitHub) und ob die App sie lädt (signiert oder automatisch). Nur zur Information.
 async function loadMinerLatest() {
   $('info-miner-latest').textContent = '…'; $('info-miner-latest').className = 'small';
   try {
     const m = await invoke('server_get', { path: '/v1/miner/status' });
     if (!m.latest) { $('info-miner-latest').textContent = '–'; return; }
+    minerStatus = m; renderMinerBadge(state.status);
     const pflicht = m.latest.mandatory ? ` ${t('miner.mandatory')}` : '';
-    $('info-miner-latest').textContent = `${m.latest.version}${pflicht} · ${t(m.updatePending ? 'miner.not_approved' : 'miner.approved')}`;
+    const freigabe = m.updatePending ? 'miner.not_approved' : m.approved?.auto ? 'miner.auto_approved' : 'miner.approved';
+    $('info-miner-latest').textContent = `${m.latest.version}${pflicht} · ${t(freigabe)}`;
     if (m.updatePending) $('info-miner-latest').className = 'small warntext';
   } catch { $('info-miner-latest').textContent = '–'; }
 }
@@ -1660,4 +1687,7 @@ async function refresh() {
   // Neue App-Version: beim Start und danach jede Stunde (die App läuft oft tagelang im Hintergrund)
   checkAppUpdate();
   setInterval(checkAppUpdate, 3600_000);
+  // Neuer qli-Client: wie die App selbst alle 10 Minuten (die Installation läuft unabhängig davon im Hintergrund)
+  checkMinerLatest();
+  setInterval(checkMinerLatest, 600_000);
 })();

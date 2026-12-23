@@ -348,11 +348,12 @@ pub fn set_support_dev(s: &mut Settings, on: bool) {
 /// Pflicht-Versionen von qli kommen meist kurz davor oder einige Stunden danach), sonst stündlich.
 pub fn manifest_interval(now: chrono::DateTime<chrono::Utc>) -> Duration {
     use chrono::{Datelike, Timelike};
-    if now.weekday() == chrono::Weekday::Wed && now.hour() >= 8 {
-        Duration::from_secs(600)
-    } else {
-        Duration::from_secs(3600)
+    if now.weekday() != chrono::Weekday::Wed || now.hour() < 8 {
+        return Duration::from_secs(3600);
     }
+    // Rund um den Epochenwechsel (12:00 UTC) alle 2 Minuten: neue qli-Versionen kommen oft genau dann
+    let min = now.hour() * 60 + now.minute();
+    Duration::from_secs(if (11 * 60 + 50..13 * 60).contains(&min) { 120 } else { 600 })
 }
 
 /// So viele Messungen (je 5 Sekunden) hintereinander muss ein neuer Arbeitszustand anhalten, bevor er gilt.
@@ -702,11 +703,12 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
                 Ok(m) => {
                     if manifest.as_ref().is_some_and(|(old, _)| old.version != m.version) {
                         let v = &m.version;
-                        let text = match (m.mandatory, en) {
-                            (false, false) => format!("Neue Version des qli-Clients freigegeben: {v}"),
-                            (true, false) => format!("Neue Version des qli-Clients freigegeben: {v} (Pflicht-Update)"),
-                            (false, true) => format!("New qli client version approved: {v}"),
-                            (true, true) => format!("New qli client version approved: {v} (mandatory update)"),
+                        let (pflicht, mandatory) = if m.mandatory { (" (Pflicht-Update)", " (mandatory update)") } else { ("", "") };
+                        let text = match (m.auto, en) {
+                            (false, false) => format!("Neue Version des qli-Clients freigegeben: {v}{pflicht}"),
+                            (false, true) => format!("New qli client version approved: {v}{mandatory}"),
+                            (true, false) => format!("Neue Version des qli-Clients bei qli erschienen: {v}{pflicht}, wird automatisch installiert"),
+                            (true, true) => format!("New qli client version released by qli: {v}{mandatory}, installing automatically"),
                         };
                         core.miner.lock().await.note(&text);
                         for lane in cpu_lanes.iter_mut().chain(std::iter::once(&mut gpu_lane)) {
@@ -980,6 +982,9 @@ mod tests {
         let at = |s: &str| chrono::Utc.from_utc_datetime(&chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap());
         assert_eq!(super::manifest_interval(at("2026-11-18 07:59")), Duration::from_secs(3600)); // Mittwoch früh
         assert_eq!(super::manifest_interval(at("2026-11-18 10:08")), Duration::from_secs(600)); // vor dem Wechsel
+        assert_eq!(super::manifest_interval(at("2026-11-18 11:50")), Duration::from_secs(120)); // um den Wechsel
+        assert_eq!(super::manifest_interval(at("2026-11-18 12:59")), Duration::from_secs(120));
+        assert_eq!(super::manifest_interval(at("2026-11-18 13:00")), Duration::from_secs(600));
         assert_eq!(super::manifest_interval(at("2026-11-18 23:59")), Duration::from_secs(600));
         assert_eq!(super::manifest_interval(at("2026-11-19 10:00")), Duration::from_secs(3600)); // Donnerstag
     }

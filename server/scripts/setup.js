@@ -17,12 +17,11 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
-import { NOTES_URL, notesFor, isMandatory } from '../src/minerRelease.js';
+import { NOTES_URL, notesFor, isMandatory, WANTED } from '../src/minerRelease.js';
 
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(SERVER, '..');
 export const RELEASES = 'https://api.github.com/repos/qubic-li/client/releases/latest';
-const WANTED = { 'windows-x64': /-Windows-x64\.zip$/, 'linux-x64': /-Linux-x64\.tar\.gz$/ };
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };

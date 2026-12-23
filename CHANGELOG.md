@@ -14,5 +14,6 @@ First public version **0.0.1**.
 - **Overview.** Live miner log, solutions and performance, epoch and price, leaderboard and teams, world map (countries only, opt-in), payouts with prices and CSV export, *Neurons* and *Brain* animations.
 - **Server** as Docker image `andyqus/qubic-at-home` at <https://qubic-at-home.qubic.tools> (built into the app as the default): signed project list and signed miner release, leaderboard, map, network and price data.
 - **Guide** on the server web page (*Guide* tab, `#guide`): download, installation on Windows and Linux, first start, usage, FAQ and uninstalling, with pictures and short animations. The download buttons show the latest version from GitHub.
+- **New qli client versions automatically.** The server passes a new version from the official qli releases on GitHub straight to the apps (with GitHub's checksums, no manual release, switch `MINER_AUTO`); on Wednesdays around the epoch change (11:50–13:00 UTC) apps and server check every 2 minutes. The home page shows **New qli client …** next to the notice for a new app version.
 - Interface and documentation in English and German.
 - Beta version: a **Beta** badge next to the version number; *Settings › Info* and the server web page show a disclaimer with all data sources.

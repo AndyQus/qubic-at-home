@@ -1,6 +1,6 @@
 import { kvSet, kvGet, now } from './db.js';
 import { normalizeTask } from './tasks.js';
-import { fetchLatestRelease, checkIntervalSeconds } from './minerRelease.js';
+import { fetchLatestRelease, checkIntervalSeconds, autoManifest } from './minerRelease.js';
 
 // Holt regelmäßig Netzwerkdaten, Kurs, EZB-Kurs und die bestätigte Arbeit.
 // Fällt eine Quelle aus, bleibt der letzte Wert stehen und wird als "veraltet" markiert.
@@ -62,7 +62,7 @@ export async function pollTask(db, cfg, fetchFn = fetch) {
 // Vorgestellte Projekte: alle aus der signierten Liste außer dem Entwickler-Eintrag.
 export const publicProjects = (projects) => (projects?.ok ? projects.projects.filter((p) => p.developer !== true) : []);
 
-// Neueste qli-Version bei GitHub (nur zur Anzeige; freigegeben wird über das signierte Miner-Verzeichnis).
+// Neueste qli-Version bei GitHub (Anzeige und automatische Übernahme, siehe minerRelease.js).
 export async function pollMinerRelease(db, fetchFn = fetch) {
   const release = await fetchLatestRelease(fetchFn);
   const old = kvGet(db, 'miner_release')?.value;
@@ -108,7 +108,7 @@ export function startPollers(db, cfg, pool, log = console, getProjects = () => n
   run('fx', () => pollFx(db, cfg));
   const t1 = setInterval(tick, cfg.pollSeconds * 1000);
   const t2 = setInterval(() => run('fx', () => pollFx(db, cfg)), 6 * 3600 * 1000);
-  // qli-Client: stündlich, mittwochs um den Epochenwechsel alle 10 Minuten
+  // qli-Client: stündlich, mittwochs alle 10 Minuten, um den Epochenwechsel alle 2 Minuten
   const minerRelease = () => run('miner-release', async () => {
     const last = kvGet(db, 'miner_release')?.updatedAt ?? 0;
     if (now() - last < checkIntervalSeconds() - 30) return;
@@ -116,10 +116,15 @@ export function startPollers(db, cfg, pool, log = console, getProjects = () => n
     const m = getMiner();
     const approved = m?.ok ? m.value.version : null;
     if (isNew && release.version !== approved) {
-      log.warn(`[miner] Neue qli-Version ${release.version}${release.mandatory ? ' (PFLICHT-UPDATE)' : ''} bei GitHub, freigegeben ist ${approved ?? 'keine'}. Freigeben: npm run miner:release`);
+      const pflicht = release.mandatory ? ' (PFLICHT-UPDATE)' : '';
+      if (autoManifest(release, approved, cfg.minerAuto)) {
+        log.warn(`[miner] Neue qli-Version ${release.version}${pflicht} bei GitHub. Die Apps übernehmen sie automatisch (signiert ist ${approved ?? 'keine'}).`);
+      } else {
+        log.warn(`[miner] Neue qli-Version ${release.version}${pflicht} bei GitHub, freigegeben ist ${approved ?? 'keine'}. ${cfg.minerAuto ? 'Keine Prüfsummen von GitHub, daher nicht automatisch.' : 'MINER_AUTO=off.'} Freigeben: npm run miner:release`);
+      }
     }
   });
   minerRelease();
-  const t4 = setInterval(minerRelease, 10 * 60 * 1000);
+  const t4 = setInterval(minerRelease, 60 * 1000);
   return () => { clearInterval(t1); clearInterval(t2); clearInterval(t4); };
 }

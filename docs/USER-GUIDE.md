@@ -20,6 +20,8 @@ The window opens nearly full screen, with a small margin from the edges and with
 
 **New version:** If a newer version of the app is available on GitHub, a yellow notice **New version …** appears on the home page to the right of the status display (a click opens *Settings › Info* with the **Download** button), and **New version … ↗** appears on the left below the version number (a click opens the download page directly in the browser). Download the installer and install it over the old version. Your settings are kept. The app checks at startup and once an hour while running, but never installs anything on its own.
 
+**New qli client:** Right next to it, a second yellow notice **New qli client …** appears when qubic.li has published a newer mining client than the one running (a click opens *Settings › Info*). You don't need to do anything: the app installs the new client by itself, usually within a few minutes (on Wednesdays around the epoch change at 12:00 UTC it checks every 2 minutes). Once it runs, the notice disappears.
+
 **ⓘ symbols:** In many places you will see a small round **ⓘ**. Hover your mouse over it (or press Tab to reach it) – a short explanation appears. This keeps the interface clean while still making detailed notes available at any time.
 
 At the bottom left of the navigation you can see your team, below it the installed version with a yellow **Beta** badge (Qubic@home is still a beta version: features may change, bugs are possible), and at the very bottom the language switch **Deutsch | English** (takes effect immediately and is saved).
@@ -94,9 +96,9 @@ With the German country setting, the app warns you before the €256-per-year ex
 
 **Does it work on a phone?** Mining is not possible because Apple and Google forbid it. A companion app to view and control your computers is planned but not available yet.
 
-**Do I need to update the miner myself?** No. The app and the services on your servers fetch new versions of the qli client on their own as soon as they are released: hourly, every 10 minutes around the epoch change on Wednesdays, or immediately with *Check now*. The old version keeps computing until the new one is downloaded and verified; then the miner restarts once. This can happen in the middle of an epoch.
+**Do I need to update the miner myself?** No. The app and the services on your servers fetch new versions of the qli client on their own as soon as qubic.li publishes them: hourly, on Wednesdays every 10 minutes and around the epoch change (11:50–13:00 UTC) every 2 minutes, or immediately with *Check now*. The old version keeps computing until the new one is downloaded and verified; then the miner restarts once. This can happen in the middle of an epoch.
 
-**What does "not approved yet" mean?** qubic.li has published a new version that the operator of your Qubic@home server has not yet checked and signed. Only after that does the app download it. This prevents anyone from slipping the app an unknown program without being noticed.
+**What do "installed automatically" and "not approved yet" mean?** The app only loads qli clients from the official qubic.li releases on GitHub and checks each file's checksum. *Installed automatically*: the newest version comes straight from there. *Not approved yet*: the operator of your Qubic@home server has switched the automatic takeover off, or GitHub provides no checksum for this version; then the app waits until the operator has checked and signed it. Either way nobody can slip the app a foreign program.
 
 **Can I manage multiple computers?** Yes, under *My computers*: other PCs on your network (Windows or Linux, paired by code) and rented servers, as many as you like. See "Multiple computers: PCs on your network and rented servers" below.
 
@@ -223,7 +225,7 @@ Your passwords are **not saved**. They are used only for this one installation.
 - **Click on a computer:** opens its settings in a light blue panel below, so you don't confuse them with this PC's settings; **Close** hides the panel. At the top: *Name at pool*, state and Pause/Resume. Below that the same tabs as under *Settings*:
   - *How much and when*: number of cores, *Let the graphics card compute too* with the detected card (only on computers with a current app; rented servers always compute with the graphics card while the miner runs), "Always" or "On a schedule" (for PCs on the network also "Only when the PC is not in use").
   - *Recipients*: recipient, "Recipients like this PC", "Set up like this PC", cores for the developer. If you release 6 or more cores there, the app asks as it does for your PC.
-  - *Info*: change name, mining client version with **Check now** (the computer fetches an approved new version immediately), miner log.
+  - *Info*: change name, mining client version with **Check now** (the computer fetches a new version immediately), miner log.
 - **"Set up like this PC":** copies recipient, project cores, developer core and graphics card from your PC. The released cores and schedule of the server stay. If the server has fewer free cores, projects are trimmed from the end.
 - **Apply schedule to all computers:** copies the schedule and developer core to all computers at once. Each computer's cores stay. Rented servers compute "Always" instead of "Only when the PC is not in use".
 - **Remove from list:** this PC is unpaired on the computer. The computer keeps computing; press *Pause* first if it should stop.

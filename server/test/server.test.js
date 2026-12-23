@@ -11,7 +11,7 @@ import { createApp } from '../src/app.js';
 import { loadProjects, loadMinerManifest } from '../src/projects.js';
 import { demoAdapter } from '../src/pool/demo.js';
 import { pollWork, pollNetwork, pollPrice, pollFx, pollTask, pollMinerRelease } from '../src/pollers.js';
-import { compareVersions, notesFor, isMandatory, checkIntervalSeconds } from '../src/minerRelease.js';
+import { compareVersions, notesFor, isMandatory, checkIntervalSeconds, releaseFiles, autoManifest } from '../src/minerRelease.js';
 import { requestMessage } from '../src/crypto.js';
 import { looksLikeSeed, isQubicId } from '../src/validate.js';
 
@@ -354,9 +354,13 @@ test('qli-Versionen: vergleichen, Release-Notes lesen, Pflicht erkennen, Prüfta
   assert.equal(notesFor(md, '3.13.0.0'), '');
   assert.equal(isMandatory('Version 3.14.0.0', notesFor(md, '3.14.0.0')), true);
   assert.equal(isMandatory('Version 3.14.1.0', notesFor(md, '3.14.1.0')), false);
-  // Mittwoch 18.11.2026: ab 08:00 UTC alle 10 Minuten, sonst stündlich
+  // Mittwoch 18.11.2026: ab 08:00 UTC alle 10 Minuten, 11:50–13:00 alle 2 Minuten, sonst stündlich
   assert.equal(checkIntervalSeconds(new Date('2026-11-18T07:59:00Z')), 3600);
   assert.equal(checkIntervalSeconds(new Date('2026-11-18T10:08:00Z')), 600);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T11:49:00Z')), 600);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T11:50:00Z')), 120);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T12:59:00Z')), 120);
+  assert.equal(checkIntervalSeconds(new Date('2026-11-18T13:00:00Z')), 600);
   assert.equal(checkIntervalSeconds(new Date('2026-11-19T10:00:00Z')), 3600);
 });
 
@@ -385,10 +389,70 @@ test('Miner-Status: neue Version bei GitHub wird erkannt, aber nicht freigegeben
   await new Promise((res) => srv.listen(0, res));
   try {
     const s = await (await fetch(`http://127.0.0.1:${srv.address().port}/v1/miner/status`)).json();
-    assert.deepEqual(s.approved, { version: '3.14.1.0', mandatory: false });
+    assert.deepEqual(s.approved, { version: '3.14.1.0', mandatory: false, auto: false });
     assert.equal(s.updatePending, true);
     assert.equal(s.latest.mandatory, true);
   } finally { srv.close(); }
+});
+
+// GitHub-Antwort eines qli-Releases mit Prüfsummen (wie die echte API sie liefert)
+const ghRelease = (tag, over = {}) => ({
+  tag_name: tag, published_at: '2026-12-30T12:01:00Z', html_url: `https://github.com/qubic-li/client/releases/tag/${tag}`, body: '',
+  assets: [
+    { name: `qli-Client-${tag.slice(1)}-Windows-x64.zip`, browser_download_url: `https://github.com/qubic-li/client/releases/download/${tag}/qli-Client-${tag.slice(1)}-Windows-x64.zip`, digest: `sha256:${'b'.repeat(64)}` },
+    { name: `qli-Client-${tag.slice(1)}-Linux-x64.tar.gz`, browser_download_url: `https://github.com/qubic-li/client/releases/download/${tag}/qli-Client-${tag.slice(1)}-Linux-x64.tar.gz`, digest: `sha256:${'c'.repeat(64)}` },
+  ],
+  ...over,
+});
+
+test('qli-Dateien von GitHub: nur aus qubic-li/client, nur mit Prüfsumme', () => {
+  const files = releaseFiles(ghRelease('v3.16.0.0'), '3.16.0.0');
+  assert.equal(files['linux-x64'].sha256, 'c'.repeat(64));
+  assert.match(files['windows-x64'].url, /^https:\/\/github\.com\/qubic-li\/client\/releases\/download\/v3\.16\.0\.0\//);
+  const changed = (i, k, v) => { const rel = ghRelease('v3.16.0.0'); rel.assets[i] = { ...rel.assets[i], [k]: v }; return rel; };
+  // fehlende Prüfsumme, fremdes Repository, Pfad-Tricks, andere Version im Pfad: nichts automatisch
+  assert.equal(releaseFiles(changed(0, 'digest', null), '3.16.0.0'), null);
+  assert.equal(releaseFiles(changed(1, 'browser_download_url', 'https://github.com/evil/client/releases/download/v3.16.0.0/x.tar.gz'), '3.16.0.0'), null);
+  assert.equal(releaseFiles(changed(1, 'browser_download_url', 'https://github.com/qubic-li/client/releases/download/v3.16.0.0/../../../../evil/x.tar.gz'), '3.16.0.0'), null);
+  assert.equal(releaseFiles(changed(1, 'browser_download_url', 'https://github.com/qubic-li/client/releases/download/v3.15.0.0/x-Linux-x64.tar.gz'), '3.16.0.0'), null);
+  assert.equal(releaseFiles(ghRelease('v3.16.0.0', { assets: ghRelease('v3.16.0.0').assets.slice(0, 1) }), '3.16.0.0'), null);
+  // nur neuer als die signierte und nur, wenn eingeschaltet
+  const rel = { version: '3.16.0.0', mandatory: true, files };
+  assert.equal(autoManifest(rel, '3.16.0.0'), null);
+  assert.equal(autoManifest(rel, '3.17.0.0'), null);
+  assert.equal(autoManifest(rel, '3.15.0.0', false), null);
+  assert.deepEqual(autoManifest(rel, '3.15.0.0'), { version: '3.16.0.0', mandatory: true, files });
+  assert.equal(autoManifest({ ...rel, files: null }, '3.15.0.0'), null);
+});
+
+test('Miner-Verzeichnis: neue Version von GitHub wird ohne Freigabe automatisch angeboten', async () => {
+  const fakeFetch = async (url) => (url.includes('Releasenotes') ? new Response('') : new Response(JSON.stringify(ghRelease('v3.16.0.0'))));
+  await pollMinerRelease(db, fakeFetch);
+  const payload = JSON.stringify({ version: '3.15.0.0', files: { 'linux-x64': { url: 'https://example.org/q.tar.gz', sha256: 'a'.repeat(64) } } });
+  const f = join(mkdtempSync(join(tmpdir(), 'ah-')), 'miner.json');
+  writeFileSync(f, JSON.stringify({ payload, signature: sign(null, Buffer.from(payload), projectKey.privateKey).toString('base64') }));
+  const miner = loadMinerManifest(f, projectKey.publicKey.export({ format: 'jwk' }).x);
+  for (const minerAuto of [true, false]) {
+    const srv = createServer(createApp({ db, cfg: { ...cfg, minerAuto }, pool: demoAdapter(), getProjects: getLoaded, getMiner: () => miner }));
+    await new Promise((res) => srv.listen(0, res));
+    try {
+      const url = `http://127.0.0.1:${srv.address().port}`;
+      const m = await (await fetch(`${url}/v1/miner`)).json();
+      assert.equal(m.payload, payload); // das signierte Verzeichnis bleibt immer dabei
+      const s = await (await fetch(`${url}/v1/miner/status`)).json();
+      assert.equal(s.latest.files, undefined);
+      if (minerAuto) {
+        assert.equal(m.latest.version, '3.16.0.0');
+        assert.equal(m.latest.files['windows-x64'].sha256, 'b'.repeat(64));
+        assert.deepEqual(s.approved, { version: '3.16.0.0', mandatory: false, auto: true });
+        assert.equal(s.updatePending, false);
+      } else {
+        assert.equal(m.latest, undefined);
+        assert.equal(s.approved.version, '3.15.0.0');
+        assert.equal(s.updatePending, true);
+      }
+    } finally { srv.close(); }
+  }
 });
 
 test('Miner-Verzeichnis: "mandatory" muss wahr oder falsch sein', () => {

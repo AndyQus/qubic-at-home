@@ -27,6 +27,8 @@ export function loadConfig(env = process.env) {
     // Link, unter dem die Community neue Projekte vorschlagen kann (z. B. GitHub-Repository). Leer = kein Link.
     projectSubmitUrl: env.PROJECT_SUBMIT_URL || '',
     pollSeconds: Number(env.POLL_SECONDS || 60),
+    // Neue qli-Versionen direkt von GitHub an die Apps weitergeben (ohne `npm run miner:release`). "off" = nur signiert.
+    minerAuto: env.MINER_AUTO !== 'off',
     activeMinutes: Number(env.ACTIVE_MINUTES || 15),
     // Weltkarte: wer in diesem Zeitraum bestätigte Arbeit geliefert hat, zählt für sein Land.
     mapHours: Number(env.MAP_HOURS || 24),

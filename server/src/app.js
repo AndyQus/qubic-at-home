@@ -6,7 +6,7 @@ import { verifySignature, requestMessage } from './crypto.js';
 import { HttpError, registerDevice, updateProfile, getProfile, createTransferCode, claimWithCode } from './accounts.js';
 import { leaderboard, mapPoints, priceAt, projectSupport, teams } from './stats.js';
 import { publicProjects } from './pollers.js';
-import { compareVersions } from './minerRelease.js';
+import { compareVersions, autoManifest } from './minerRelease.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 // Feste Liste der ausgelieferten Dateien, kein Zugriff auf beliebige Pfade.
@@ -147,17 +147,23 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
         }))),
       };
     },
+    // Signiertes Miner-Verzeichnis, dazu `latest`: eine neuere Version direkt von GitHub (unsigniert). Die App
+    // übernimmt `latest` nur, wenn jede Datei aus den Releases von qubic-li/client stammt (siehe minerRelease.js).
     'GET /v1/miner': () => {
       const m = getMiner();
-      return m.ok ? { payload: m.payload, signature: m.signature } : { unavailable: m.reason };
+      const latest = autoManifest(kvGet(db, 'miner_release')?.value, m.ok ? m.value.version : null, cfg.minerAuto);
+      const base = m.ok ? { payload: m.payload, signature: m.signature } : { unavailable: m.reason };
+      return latest ? { ...base, latest } : base;
     },
-    // Freigegebene Version und neueste Version bei GitHub. Nur zur Anzeige, nicht signiert:
-    // Was die Apps laden, steht allein im signierten Miner-Verzeichnis (GET /v1/miner).
+    // Version, die die Apps laden (signiert oder automatisch), und neueste Version bei GitHub. Nur zur Anzeige.
     'GET /v1/miner/status': () => {
       const m = getMiner();
       const r = kvGet(db, 'miner_release');
-      const approved = m.ok ? { version: m.value.version, mandatory: m.value.mandatory === true } : null;
-      const latest = r ? { ...r.value, checkedAt: r.updatedAt } : null;
+      const auto = autoManifest(r?.value, m.ok ? m.value.version : null, cfg.minerAuto);
+      const approved = auto ? { version: auto.version, mandatory: auto.mandatory, auto: true }
+        : m.ok ? { version: m.value.version, mandatory: m.value.mandatory === true, auto: false } : null;
+      const { files: _files, ...release } = r?.value ?? {};
+      const latest = r ? { ...release, checkedAt: r.updatedAt } : null;
       return { approved, latest, updatePending: !!(approved && latest && compareVersions(latest.version, approved.version) > 0) };
     },
     'POST /v1/devices/register': (_q, body) => registerDevice(db, body, getProjects()),

@@ -43,7 +43,7 @@ Unter *Einstellungen › Für wen* verteilst du die freigegebenen Kerne. Jeder E
 
 | Was | Wie es geschützt ist |
 | --- | --- |
-| Miner | Die App lädt nur eine Miner-Version, die im signierten Miner-Verzeichnis steht (Ed25519), und prüft die SHA-256-Prüfsumme jeder Datei. Der öffentliche Schlüssel ist in die App eingebaut (`app/signing-pubkey.txt`). |
+| Miner | Die App lädt nur eine Miner-Version, die im signierten Miner-Verzeichnis steht (Ed25519), oder eine neuere direkt aus den offiziellen qli-Releases (`github.com/qubic-li/client`, Adresse prüft die App exakt), und prüft die SHA-256-Prüfsumme jeder Datei. Der öffentliche Schlüssel ist in die App eingebaut (`app/signing-pubkey.txt`). |
 | Projektliste | Ebenfalls signiert. Ein manipulierter Server kann keine Empfängeradresse unterschieben. |
 | Seed | Wird nie abgefragt, gespeichert oder übertragen. Die App kennt nur öffentliche Adressen. |
 | Weitere Rechner | Kopplung per Einmal-Code bzw. SSH (Host-Schlüssel wird angezeigt und bestätigt); danach TLS mit festem Zertifikat und signierte Befehle. Der Server-Dienst läuft als eigener Benutzer ohne Root-Rechte. |

@@ -20,6 +20,8 @@ Das Fenster öffnet sich fast bildschirmfüllend, mit etwas Abstand zum Rand und
 
 **Neue Version:** Gibt es auf GitHub eine neuere Version der App, steht auf der Startseite rechts neben der Statusanzeige ein gelber Hinweis **Neue Version …** (ein Klick öffnet *Einstellungen › Info* mit dem Knopf **Herunterladen**) und links unter der Versionsnummer **Neue Version … ↗** (ein Klick öffnet die Download-Seite direkt im Browser); dort lädst du die Installationsdatei herunter und installierst sie über die alte. Deine Einstellungen bleiben erhalten. Die App prüft beim Start und danach jede Stunde, auch wenn sie die ganze Zeit läuft, installiert aber nichts von selbst.
 
+**Neuer qli-Client:** Direkt daneben erscheint ein zweiter gelber Hinweis **Neuer qli-Client …**, wenn qubic.li einen neueren Mining-Client veröffentlicht hat als den, der gerade rechnet (ein Klick öffnet *Einstellungen › Info*). Du musst nichts tun: Die App installiert den neuen Client selbst, meist innerhalb weniger Minuten (mittwochs um den Epochenwechsel um 12:00 UTC prüft sie alle 2 Minuten). Sobald er rechnet, verschwindet der Hinweis.
+
 **ⓘ-Symbole:** An vielen Stellen siehst du ein kleines rundes **ⓘ**. Fahr mit der Maus darüber (oder drücke die Tabulatortaste, um es anzusteuern) – dann erscheint eine kurze Erklärung. So bleibt die Oberfläche übersichtlich, und ausführlichere Hinweise sind trotzdem jederzeit griffbereit.
 
 Links unten in der Navigation stehen dein Team, darunter die installierte Version mit dem gelben Abzeichen **Beta** (Qubic@home ist noch eine Beta-Version: Funktionen können sich ändern, Fehler sind möglich) und ganz unten der Sprachumschalter **Deutsch | English** (wirkt sofort und wird gespeichert).
@@ -94,9 +96,9 @@ Mit deutscher Ländereinstellung warnt die App, bevor die Freigrenze von 256 €
 
 **Geht es auf dem Handy?** Minen nicht, weil Apple und Google das verbieten. Eine Begleit-App, mit der du alles ansehen und deine Computer steuern kannst, ist geplant, aber noch nicht verfügbar.
 
-**Muss ich den Miner selbst aktualisieren?** Nein. Die App und die Dienste auf deinen Servern holen neue Versionen des qli-Clients selbst, sobald sie freigegeben sind: stündlich, mittwochs um den Epochenwechsel alle 10 Minuten, oder sofort mit *Jetzt prüfen*. Die alte Version rechnet weiter, bis die neue geladen und geprüft ist; dann startet der Miner einmal neu. Das geht auch mitten in einer Epoche.
+**Muss ich den Miner selbst aktualisieren?** Nein. Die App und die Dienste auf deinen Servern holen neue Versionen des qli-Clients selbst, sobald qubic.li sie veröffentlicht: stündlich, mittwochs alle 10 Minuten und um den Epochenwechsel (11:50–13:00 UTC) alle 2 Minuten, oder sofort mit *Jetzt prüfen*. Die alte Version rechnet weiter, bis die neue geladen und geprüft ist; dann startet der Miner einmal neu. Das geht auch mitten in einer Epoche.
 
-**Was heißt „noch nicht freigegeben“?** qubic.li hat eine neue Version veröffentlicht, die der Betreiber deines Qubic@home-Servers noch nicht geprüft und signiert hat. Erst danach lädt die App sie. So kann niemand der App unbemerkt ein fremdes Programm unterschieben.
+**Was heißt „wird automatisch installiert“ und „noch nicht freigegeben“?** Die App lädt qli-Clients nur aus den offiziellen Releases von qubic.li bei GitHub und prüft die Prüfsumme jeder Datei. *Wird automatisch installiert*: Die neueste Version kommt direkt von dort. *Noch nicht freigegeben*: Der Betreiber deines Qubic@home-Servers hat die automatische Übernahme abgeschaltet, oder GitHub liefert für diese Version keine Prüfsumme; dann wartet die App, bis der Betreiber sie geprüft und signiert hat. So oder so kann niemand der App ein fremdes Programm unterschieben.
 
 **Kann ich mehrere Rechner verwalten?** Ja, unter *Meine Rechner*: andere PCs in deinem Netzwerk (Windows oder Linux, gekoppelt per Code) und gemietete Server, so viele du willst. Siehe „Mehrere Rechner: PCs im Netzwerk und gemietete Server“ unten.
 
@@ -223,7 +225,7 @@ Deine Passwörter werden **nicht gespeichert**. Sie werden nur für diese eine I
 - **Klick auf einen Rechner:** öffnet darunter seine Einstellungen in einem leicht blauen Panel, damit du sie nicht mit denen dieses PCs verwechselst; **Schließen** blendet es aus. Oben stehen *Name beim Pool*, Zustand und Pause/Weiter. Darunter dieselben Tabs wie unter *Einstellungen*:
   - *Wie viel und wann*: Anzahl Kerne, *Grafikkarte mitrechnen lassen* mit der dort erkannten Karte (nur bei Rechnern mit aktueller App; gemietete Server rechnen mit der Grafikkarte immer, solange der Miner läuft), „Immer“ oder „Nach Zeitplan“ (bei PCs im Netzwerk auch „Nur, wenn der PC nicht benutzt wird“).
   - *Für wen*: Empfänger, „Für wen wie dieser PC“, „So einrichten wie dieser PC“, Kerne für den Entwickler. Gibst du dort wieder 6 oder mehr Kerne frei, fragt die App wie bei deinem PC nach.
-  - *Info*: Name ändern, Version des Mining-Clients mit **Jetzt prüfen** (der Rechner holt eine freigegebene neue Version sofort), Protokoll des Miners.
+  - *Info*: Name ändern, Version des Mining-Clients mit **Jetzt prüfen** (der Rechner holt eine neue Version sofort), Protokoll des Miners.
 - **„So einrichten wie dieser PC“:** übernimmt Empfänger, Kerne der weiteren Empfänger, Entwickler-Kern und Grafikkarte von deinem PC. Die freigegebenen Kerne und der Zeitplan des Servers bleiben. Hat der Server weniger Kerne frei, werden die Projekte von hinten gekürzt.
 - **Zeitplan auf alle Rechner übertragen:** übernimmt Zeitplan und Entwickler-Kern für alle Rechner auf einmal. Die Kerne bleiben je Rechner. Gemietete Server rechnen statt „Nur, wenn der PC nicht benutzt wird“ immer.
 - **Aus der Liste entfernen:** Dein PC wird auf dem Rechner ausgetragen. Der Rechner rechnet weiter; drücke vorher *Pause*, wenn er aufhören soll.

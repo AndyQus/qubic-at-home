@@ -43,7 +43,7 @@ Under *Settings › Recipients* you share out the released cores. Each recipient
 
 | What | How it is protected |
 | --- | --- |
-| Miner | The app only downloads a miner version listed in the signed miner manifest (Ed25519) and checks the SHA-256 checksum of every file. The public key is built into the app (`app/signing-pubkey.txt`). |
+| Miner | The app only downloads a miner version listed in the signed miner manifest (Ed25519), or a newer one straight from the official qli releases (`github.com/qubic-li/client`, address checked exactly by the app), and checks the SHA-256 checksum of every file. The public key is built into the app (`app/signing-pubkey.txt`). |
 | Project list | Signed as well. A tampered server cannot slip in a different recipient address. |
 | Seed | Never requested, stored or transmitted. The app only knows public addresses. |
 | Further computers | Pairing via one-time code or SSH (the host key is shown and confirmed); afterwards TLS with a pinned certificate and signed commands. The server service runs as its own user without root privileges. |

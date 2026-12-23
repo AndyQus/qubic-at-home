@@ -39,6 +39,56 @@ pub struct MinerManifest {
     #[serde(default)]
     pub mandatory: bool,
     pub files: std::collections::HashMap<String, MinerFile>,
+    /// Nicht signiert, sondern direkt aus einem Release von qubic-li/client übernommen (siehe `from_github`)
+    #[serde(skip)]
+    pub auto: bool,
+}
+
+/// Einzige erlaubte Herkunft automatisch übernommener qli-Clients
+const QLI_RELEASES: &str = "https://github.com/qubic-li/client/releases/download/";
+
+/// Zerlegt „3.14.1.0“ in Zahlen. Nur Ziffern und Punkte, 2 bis 4 Stellen.
+fn version_parts(v: &str) -> Option<Vec<u64>> {
+    let parts: Vec<u64> = v.split('.').map(|p| if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect::<Option<_>>()?;
+    (2..=4).contains(&parts.len()).then_some(parts)
+}
+
+/// Ist `a` neuer als `b`? Fehlende Stellen zählen als 0 (3.14.1 = 3.14.1.0).
+pub fn version_newer(a: &str, b: &str) -> bool {
+    let (Some(mut a), Some(mut b)) = (version_parts(a), version_parts(b)) else { return false };
+    let n = a.len().max(b.len());
+    a.resize(n, 0);
+    b.resize(n, 0);
+    a > b
+}
+
+impl MinerManifest {
+    /// Neue Version, die der Server direkt von GitHub weitergibt (`latest`, ohne Signatur). Gilt nur, wenn jede
+    /// Datei genau aus dem Release dieser Version von qubic-li/client stammt und eine Prüfsumme hat. So kann auch
+    /// ein manipulierter Server nur auf echte qli-Releases verweisen, nie auf eine fremde Datei.
+    pub fn from_github(v: &Value) -> Option<MinerManifest> {
+        let mut m: MinerManifest = serde_json::from_value(v.clone()).ok()?;
+        version_parts(&m.version)?;
+        let prefix = format!("{QLI_RELEASES}v{}/", m.version);
+        let ok = !m.files.is_empty()
+            && m.files.values().all(|f| {
+                let name = f.url.strip_prefix(&prefix).unwrap_or("");
+                !name.is_empty() && !name.starts_with('.') && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                    && f.sha256.len() == 64 && f.sha256.bytes().all(|b| b.is_ascii_hexdigit())
+            });
+        m.auto = true;
+        ok.then_some(m)
+    }
+
+    /// Welche Version gilt: die signierte oder, falls neuer, die direkt von GitHub übernommene.
+    pub fn choose(signed: Result<MinerManifest, String>, latest: Option<MinerManifest>) -> Result<MinerManifest, String> {
+        match (signed, latest) {
+            (Ok(s), Some(l)) if version_newer(&l.version, &s.version) => Ok(l),
+            (Ok(s), _) => Ok(s),
+            (Err(_), Some(l)) => Ok(l),
+            (Err(e), None) => Err(e),
+        }
+    }
 }
 
 impl Api {
@@ -107,8 +157,13 @@ impl Api {
 
     /// Holt einen signierten Inhalt und prüft die Signatur mit dem eingebauten Schlüssel.
     pub async fn get_verified(&self, base: &str, path: &str) -> Result<Value, String> {
+        SIGNING_PUBKEY.ok_or("Diese App-Version hat keinen Prüfschlüssel (im Server-Ordner `npm run setup` ausführen und neu bauen)")?;
+        Self::verified(&self.get(base, path).await?)
+    }
+
+    /// Prüft die Signatur einer Antwort `{ payload, signature }` und gibt den Inhalt zurück.
+    fn verified(v: &Value) -> Result<Value, String> {
         let pk = SIGNING_PUBKEY.ok_or("Diese App-Version hat keinen Prüfschlüssel (im Server-Ordner `npm run setup` ausführen und neu bauen)")?;
-        let v = self.get(base, path).await?;
         if let Some(reason) = v["unavailable"].as_str() {
             return Err(reason.to_string());
         }
@@ -120,9 +175,11 @@ impl Api {
         serde_json::from_str(payload).map_err(|e| e.to_string())
     }
 
+    /// Miner-Verzeichnis: signierte Version, oder eine neuere direkt aus den qli-Releases (siehe `from_github`).
     pub async fn miner_manifest(&self, base: &str) -> Result<MinerManifest, String> {
-        let v = self.get_verified(base, "/v1/miner").await?;
-        serde_json::from_value(v).map_err(|e| e.to_string())
+        let v = self.get(base, "/v1/miner").await?;
+        let signed = Self::verified(&v).and_then(|p| serde_json::from_value(p).map_err(|e| e.to_string()));
+        MinerManifest::choose(signed, MinerManifest::from_github(&v["latest"]))
     }
 
     /// Summe aller jemals eingegangenen Beträge einer Adresse (aus der Qubic-RPC).
@@ -138,6 +195,47 @@ impl Api {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn latest(version: &str, url: &str) -> Value {
+        serde_json::json!({ "version": version, "mandatory": true, "files": { "linux-x64": { "url": url, "sha256": "c".repeat(64) } } })
+    }
+
+    #[test]
+    fn github_version_only_from_qli_releases() {
+        let ok = "https://github.com/qubic-li/client/releases/download/v3.16.0.0/qli-Client-3.16.0.0-Linux-x64.tar.gz";
+        let m = MinerManifest::from_github(&latest("3.16.0.0", ok)).unwrap();
+        assert!(m.auto && m.mandatory);
+        // fremdes Repository, andere Version im Pfad, Pfad-Tricks, Abfrage, http: abgelehnt
+        for url in [
+            "https://github.com/evil/client/releases/download/v3.16.0.0/qli-Client-3.16.0.0-Linux-x64.tar.gz",
+            "https://github.com/qubic-li/client/releases/download/v3.15.0.0/qli-Client-3.16.0.0-Linux-x64.tar.gz",
+            "https://github.com/qubic-li/client/releases/download/v3.16.0.0/../../../../evil/x.tar.gz",
+            "https://github.com/qubic-li/client/releases/download/v3.16.0.0/..",
+            "https://github.com/qubic-li/client/releases/download/v3.16.0.0/x.tar.gz?u=https://evil",
+            "https://github.com.evil.org/qubic-li/client/releases/download/v3.16.0.0/x.tar.gz",
+            "http://github.com/qubic-li/client/releases/download/v3.16.0.0/x.tar.gz",
+        ] {
+            assert!(MinerManifest::from_github(&latest("3.16.0.0", url)).is_none(), "{url}");
+        }
+        assert!(MinerManifest::from_github(&latest("3.16.0.0/../1", ok)).is_none());
+        let mut bad_sha = latest("3.16.0.0", ok);
+        bad_sha["files"]["linux-x64"]["sha256"] = "zz".into();
+        assert!(MinerManifest::from_github(&bad_sha).is_none());
+        assert!(MinerManifest::from_github(&Value::Null).is_none());
+        assert!(MinerManifest::from_github(&serde_json::json!({ "version": "3.16.0.0", "files": {} })).is_none());
+    }
+
+    #[test]
+    fn newer_github_version_wins_never_an_older_one() {
+        let signed = |v: &str| MinerManifest { version: v.into(), mandatory: false, files: Default::default(), auto: false };
+        let gh = |v: &str| MinerManifest::from_github(&latest(v, &format!("https://github.com/qubic-li/client/releases/download/v{v}/q-Linux-x64.tar.gz")));
+        assert_eq!(MinerManifest::choose(Ok(signed("3.15.0.0")), gh("3.16.0.0")).unwrap().version, "3.16.0.0");
+        assert!(!MinerManifest::choose(Ok(signed("3.16.0")), gh("3.16.0.0")).unwrap().auto);
+        assert_eq!(MinerManifest::choose(Ok(signed("3.17.0.0")), gh("3.16.0.0")).unwrap().version, "3.17.0.0");
+        assert_eq!(MinerManifest::choose(Err("x".into()), gh("3.16.0.0")).unwrap().version, "3.16.0.0");
+        assert!(MinerManifest::choose(Err("x".into()), None).is_err());
+        assert!(version_newer("3.10.0", "3.9.2") && !version_newer("3.9", "3.9.0.0") && !version_newer("x", "1.0"));
+    }
 
     /// Zusammenspiel mit dem echten Server. Läuft nur, wenn AH_IT_SERVER gesetzt ist:
     /// AH_IT_SERVER=http://localhost:8080 cargo test -- --ignored

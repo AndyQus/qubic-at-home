@@ -60,6 +60,7 @@ Copy `.env.example` to `.env` and adjust. Important:
 | `TRUST_PROXY` | `auto` (default): behind a reverse proxy, the rate limit uses the address from `X-Forwarded-For`, but only for connections from a private network. `off`: always the connection address |
 | `MAP_HOURS` | World-map time window in hours (default 24): anyone who delivered confirmed work in that window counts for their country |
 | `POLL_SECONDS` | Polling interval, minimum 60 (request from report.qubic.tools) |
+| `MINER_AUTO` | `on` (default): pass new qli versions straight from GitHub to the apps, see below. `off`: apps only load the signed release |
 
 ## Project list
 
@@ -71,16 +72,22 @@ npm run setup
 
 The script generates the key (outside the project, in `~/.qubic-at-home/`), fetches the latest qli client version with checksums from GitHub, signs the miner directory and the project list (`projekte.json`), writes the public key into `.env` and `app/signing-pubkey.txt`, and starts the server with Docker. The app only loads the miner when both the signature and the SHA-256 match. On the first run `npm run setup` creates two entries: `entwickler` (developer and operator of Qubic@home, `"developer": true`) and `core-dev` (Qubic Core developers, address initially empty). Entries with an empty address are skipped with a note, not signed, and do not appear in the app.
 
-### Releasing a new qli version
+### New qli versions (automatic)
 
-The server checks GitHub (`qubic-li/client`) every hour for a new qli version, and every 10 minutes from 08:00 UTC on Wednesdays (epoch change at 12:00 UTC; mandatory versions usually arrive just before or a few hours after). A new version is **not released automatically**: otherwise a compromised GitHub account could push malicious code to every machine. The server only reports it:
+The server checks GitHub (`qubic-li/client`) every hour for a new qli version, every 10 minutes from 08:00 UTC on Wednesdays and every 2 minutes between 11:50 and 13:00 UTC (epoch change at 12:00 UTC; mandatory versions usually arrive just before or a few hours after). The apps ask the server at the same rhythm.
 
-- in the server log: `[miner] Neue qli-Version 3.15.0.0 (PFLICHT-UPDATE) bei GitHub, freigegeben ist 3.14.1.0`,
-- on the server's web page next to the released version,
-- in the app under *Settings › Info* ("Latest version at qli … not yet released"),
-- via `GET /v1/miner/status`.
+With `MINER_AUTO=on` (default) the server passes a newer version on to the apps **without manual release**: `GET /v1/miner` then carries, next to the signed directory, a `latest` field with the version, the download addresses and the SHA-256 checksums that GitHub itself publishes for each file (`digest`). The server does not sign it and holds no key. The app only accepts `latest` if
 
-"Mandatory update" means: qli writes "MANDATORY" in the release text or in `Releasenotes.md`. Release it promptly — the new epoch's algorithm usually only works with the new version.
+- it is newer than the signed version (never a downgrade), and
+- every address is exactly `https://github.com/qubic-li/client/releases/download/v<version>/<file name>` and the checksum is 64 hex characters.
+
+So even a compromised Qubic@home server can only point to genuine qli releases, never to a foreign file. What remains is trust in qubic.li's GitHub account, the same trust as with the qli client's own self-update. If GitHub provides no checksum for a file, nothing happens automatically and the version must be released by hand as below. The server log shows `[miner] Neue qli-Version 3.15.0.0 (PFLICHT-UPDATE) bei GitHub. Die Apps übernehmen sie automatisch …`.
+
+"Mandatory update" means: qli writes "MANDATORY" in the release text or in `Releasenotes.md`.
+
+### Releasing a qli version by hand (signed)
+
+Needed with `MINER_AUTO=off`, when GitHub provides no checksums, or to pin a version as the signed baseline. The server then reports a new version only: in its log, on its web page ("not approved yet"), in the app under *Settings › Info* and via `GET /v1/miner/status`.
 
 Release (on the machine with the signing key, in the `server` folder):
 
@@ -91,7 +98,7 @@ npm run miner:release              # verify, sign, write config/miner.json
 
 The script shows the version, mandatory flag, and release notes; it takes the SHA-256 of the Windows and Linux files from GitHub (if not found there it downloads and computes them itself) and signs. If the version is already released it does nothing (`--erneut` forces re-signing). It rejects a version older than the currently released one. With `docker-compose.yml` (folder `./config` mounted) the server reloads the file within a minute without a restart.
 
-Afterwards all apps and agent services pick up the new version automatically: they fetch the miner directory every hour (Wednesdays from 08:00 UTC every 10 minutes) or immediately via *Check now*, download the new version while the old one is still running, verify the SHA-256, and restart the miner once. Switching mid-epoch is harmless.
+Afterwards all apps and agent services pick up the new version automatically: they fetch the miner directory every hour (Wednesdays from 08:00 UTC every 10 minutes, 11:50–13:00 UTC every 2 minutes) or immediately via *Check now*, download the new version while the old one is still running, verify the SHA-256, and restart the miner once. Switching mid-epoch is harmless.
 
 ## API (for the apps)
 
@@ -107,8 +114,8 @@ Afterwards all apps and agent services pick up the new version automatically: th
 | `GET /v1/map` | `activeParticipants`: currently active participants (confirmed work in the current epoch within `ACTIVE_MINUTES`). `countries: [{country, count}]`: participants per country with confirmed work in the last `mapHours` hours (`MAP_HOURS`, default 24), only with consent. The web page shows them in the *World map* tab |
 | `GET /v1/projects` | Signed project list (`payload` + `signature`) |
 | `GET /v1/projects/overview` | Projects for the web page: without the developer entry; per project name, description (de/en), public Qubic ID (`address`), website, and `supporters {devices, active}` (devices in "For a project" mode with this project / of those with confirmed work in the current epoch within `ACTIVE_MINUTES`); projects without an address carry `pending: true` |
-| `GET /v1/miner` | Signed miner directory: allowed qli client version with SHA-256, `mandatory` (mandatory update according to qli, optional) |
-| `GET /v1/miner/status` | For display only, not signed: `approved {version, mandatory}` (released), `latest {version, publishedAt, url, mandatory, notes, checkedAt}` (latest at GitHub), `updatePending` (newer version not yet released) |
+| `GET /v1/miner` | Signed miner directory: allowed qli client version with SHA-256, `mandatory` (mandatory update according to qli, optional). With `MINER_AUTO=on` and a newer version at GitHub additionally `latest {version, mandatory, files}` (unsigned, origin checked by the app) |
+| `GET /v1/miner/status` | For display only, not signed: `approved {version, mandatory, auto}` (version the apps load; `auto` = taken over from GitHub), `latest {version, publishedAt, url, mandatory, notes, checkedAt}` (latest at GitHub), `updatePending` (newer version not yet released) |
 | `POST /v1/devices/register` | Register a device (`publicKey`, `mode`, `address` or `projectId`) |
 | `GET /v1/me`, `PUT /v1/me` | Read or update own profile (signed). World map: `showOnMap` and `country` (two uppercase letters); cities and coordinates are not accepted. |
 | `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Transfer profile to a new PC (signed) |
