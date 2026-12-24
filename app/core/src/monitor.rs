@@ -25,6 +25,14 @@ pub fn on_battery() -> Option<bool> {
     any.then_some(false)
 }
 
+/// Hat einer der Rechenprozesse `pids` eine stehende Verbindung ins Internet? Sie holen ihre Aufgaben über so eine
+/// Verbindung beim Verteiler (Gateway) von qubic.li. Fehlt sie dauerhaft, ist der Verteiler voll oder nicht erreichbar.
+/// Der Port wird bewusst nicht geprüft, damit eine Änderung bei qubic.li keine falsche Meldung auslöst.
+/// `None`: nicht feststellbar.
+pub fn has_remote_connection(pids: &[u32]) -> Option<bool> {
+    platform::has_remote_connection(pids)
+}
+
 /// Hält den Rechner wach, solange der Miner rechnet.
 ///
 /// Windows zählt für den Energiesparmodus nur Eingaben als Aktivität, nicht die CPU-Last. Ohne diese Meldung
@@ -210,6 +218,91 @@ mod work_tests {
     }
 }
 
+/// Wertet die Verbindungstabellen von Windows aus (`MIB_TCPTABLE_OWNER_PID` und `MIB_TCP6TABLE_OWNER_PID` als
+/// 32-Bit-Wörter: erst die Anzahl, dann Zeilen zu 6 bzw. 14 Wörtern).
+#[cfg(any(windows, test))]
+mod tcp_table {
+    const ESTABLISHED: u32 = 5;
+
+    fn rows(table: &[u32], words: usize) -> impl Iterator<Item = &[u32]> {
+        let n = table.first().copied().unwrap_or(0) as usize;
+        table.get(1..).unwrap_or_default().chunks_exact(words).take(n)
+    }
+
+    /// IPv4-Adresse im Speicher in Netzwerk-Reihenfolge: Das erste Byte ist die erste Zahl
+    fn loopback4(addr: u32) -> bool {
+        addr.to_ne_bytes()[0] == 127
+    }
+
+    /// Zeile: Zustand, Adresse, Port, Gegenstelle, Port, PID
+    pub fn linked4(table: &[u32], pids: &[u32]) -> bool {
+        rows(table, 6).any(|r| r[0] == ESTABLISHED && !loopback4(r[3]) && pids.contains(&r[5]))
+    }
+
+    /// Zeile: Adresse (4), Bereich, Port, Gegenstelle (4), Bereich, Port, Zustand, PID
+    pub fn linked6(table: &[u32], pids: &[u32]) -> bool {
+        rows(table, 14).any(|r| {
+            let remote: Vec<u8> = r[6..10].iter().flat_map(|w| w.to_ne_bytes()).collect();
+            let ip = std::net::Ipv6Addr::from(<[u8; 16]>::try_from(remote).unwrap_or_default());
+            let local = ip.is_loopback() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback());
+            r[12] == ESTABLISHED && !local && pids.contains(&r[13])
+        })
+    }
+}
+
+#[cfg(test)]
+mod tcp_tests {
+    use super::tcp_table::*;
+
+    fn v4(a: [u8; 4]) -> u32 {
+        u32::from_ne_bytes(a)
+    }
+
+    #[test]
+    fn finds_established_remote_connection_of_the_worker() {
+        let local = v4([192, 168, 1, 5]);
+        let row = |state: u32, remote: [u8; 4], pid: u32| [state, local, 1, v4(remote), 2, pid];
+        let table = |rows: &[[u32; 6]]| [&[rows.len() as u32][..], &rows.concat()].concat();
+        assert!(linked4(&table(&[row(5, [127, 0, 0, 1], 7), row(5, [145, 239, 192, 166], 7)]), &[7]));
+        assert!(!linked4(&table(&[row(5, [145, 239, 192, 166], 8)]), &[7]), "anderes Programm");
+        assert!(!linked4(&table(&[row(5, [127, 0, 0, 1], 7)]), &[7]), "nur auf dem eigenen Rechner");
+        assert!(!linked4(&table(&[row(3, [145, 239, 192, 166], 7)]), &[7]), "Aufbau (SynSent) zählt nicht");
+        // Zeilen hinter der angegebenen Anzahl sind alter Pufferinhalt
+        let mut stale = table(&[row(5, [145, 239, 192, 166], 7)]);
+        stale[0] = 0;
+        assert!(!linked4(&stale, &[7]));
+        assert!(!linked4(&[], &[7]));
+    }
+
+    #[test]
+    fn ipv6_connections_count_too() {
+        let row = |ip: &str, pid: u32| {
+            let mut r = [0u32; 14];
+            let o = ip.parse::<std::net::Ipv6Addr>().unwrap().octets();
+            for i in 0..4 {
+                r[6 + i] = u32::from_ne_bytes([o[4 * i], o[4 * i + 1], o[4 * i + 2], o[4 * i + 3]]);
+            }
+            (r[12], r[13]) = (5, pid);
+            [&[1u32][..], &r].concat()
+        };
+        assert!(linked6(&row("2001:db8::1", 7), &[7]));
+        assert!(linked6(&row("::ffff:145.239.192.166", 7), &[7]));
+        assert!(!linked6(&row("::1", 7), &[7]));
+        assert!(!linked6(&row("::ffff:127.0.0.1", 7), &[7]));
+        assert!(!linked6(&row("2001:db8::1", 8), &[7]));
+    }
+
+    /// Die echte Abfrage des Systems: Eine Verbindung nur auf dem eigenen Rechner zählt nicht.
+    #[test]
+    fn system_query_works() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let _c = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        if cfg!(any(windows, target_os = "linux")) {
+            assert_eq!(super::has_remote_connection(&[std::process::id()]), Some(false));
+        }
+    }
+}
+
 #[cfg(windows)]
 mod platform {
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
@@ -221,6 +314,35 @@ mod platform {
         // SAFETY: schreibt nur den Zustand in die übergebene Variable.
         let hr = unsafe { SHQueryUserNotificationState(&mut state) };
         (hr >= 0).then(|| state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN)
+    }
+
+    /// Verbindungstabelle des Systems für `af` (IPv4 oder IPv6) als 32-Bit-Wörter
+    fn connections(af: u32) -> Option<Vec<u32>> {
+        use windows_sys::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE_OWNER_PID_CONNECTIONS};
+        const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+        let mut buf = vec![0u32; 4096];
+        // Wächst die Tabelle zwischen zwei Aufrufen, nennt Windows die neue Größe
+        for _ in 0..4 {
+            let mut size = (buf.len() * 4) as u32;
+            // SAFETY: Puffer und Größe (in Bytes) passen zusammen; Windows schreibt höchstens `size` Bytes.
+            let rc = unsafe { GetExtendedTcpTable(buf.as_mut_ptr().cast(), &mut size, 0, af, TCP_TABLE_OWNER_PID_CONNECTIONS, 0) };
+            match rc {
+                0 => return Some(buf),
+                ERROR_INSUFFICIENT_BUFFER => buf = vec![0u32; size as usize / 4 + 1024],
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    pub fn has_remote_connection(pids: &[u32]) -> Option<bool> {
+        const AF_INET: u32 = 2;
+        const AF_INET6: u32 = 23;
+        if super::tcp_table::linked4(&connections(AF_INET)?, pids) {
+            return Some(true);
+        }
+        // Ohne IPv6 im System bleibt es beim Ergebnis für IPv4
+        Some(connections(AF_INET6).is_some_and(|t| super::tcp_table::linked6(&t, pids)))
     }
 
     pub fn idle_seconds() -> Option<u64> {
@@ -242,6 +364,52 @@ mod platform {
     /// Linux/macOS: keine verlässliche Erkennung
     pub fn fullscreen_app() -> Option<bool> {
         None
+    }
+
+    /// Linux: Sockets des Prozesses (`/proc/<pid>/fd`) mit den stehenden Verbindungen (`/proc/<pid>/net/tcp`) abgleichen.
+    /// Andere Systeme haben kein `/proc`: None.
+    pub fn has_remote_connection(pids: &[u32]) -> Option<bool> {
+        let mut known = false;
+        for pid in pids {
+            let Ok(fds) = std::fs::read_dir(format!("/proc/{pid}/fd")) else { continue };
+            let sockets: Vec<String> = fds
+                .flatten()
+                .filter_map(|f| std::fs::read_link(f.path()).ok())
+                .filter_map(|l| l.to_string_lossy().strip_prefix("socket:[").map(|s| s.trim_end_matches(']').to_string()))
+                .collect();
+            for file in ["tcp", "tcp6"] {
+                let Ok(table) = std::fs::read_to_string(format!("/proc/{pid}/net/{file}")) else { continue };
+                known = true;
+                if table.lines().skip(1).any(|l| remote_inode(l).is_some_and(|i| sockets.iter().any(|s| s == i))) {
+                    return Some(true);
+                }
+            }
+        }
+        known.then_some(false)
+    }
+
+    /// Inode einer stehenden Verbindung zu einem anderen Rechner aus einer Zeile von `/proc/net/tcp` oder `tcp6`.
+    /// Adressen stehen dort hexadezimal in Wörtern der Maschine (127.0.0.1 = `0100007F` auf x86).
+    fn remote_inode(line: &str) -> Option<&str> {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let addr = f.get(2)?.split(':').next()?;
+        let local = match addr.len() {
+            8 => addr.ends_with("7F"),
+            _ => addr == "00000000000000000000000001000000" || (addr.starts_with("0000000000000000FFFF0000") && addr.ends_with("7F")),
+        };
+        (*f.get(3)? == "01" && !local).then(|| f.get(9).copied()).flatten()
+    }
+
+    #[test]
+    fn proc_net_lines() {
+        let line = |remote: &str, st: &str| format!("   0: 0501A8C0:C350 {remote}:1E35 {st} 00000000:00000000 00:00000000 00000000  1000        0 4711 1 0 20 4 30 10 -1");
+        assert_eq!(remote_inode(&line("A6C0EF91", "01")), Some("4711"));
+        assert_eq!(remote_inode(&line("A6C0EF91", "02")), None, "Aufbau zählt nicht");
+        assert_eq!(remote_inode(&line("0100007F", "01")), None);
+        assert_eq!(remote_inode(&line("0000000000000000FFFF0000A6C0EF91", "01")), Some("4711"));
+        assert_eq!(remote_inode(&line("0000000000000000FFFF00000100007F", "01")), None);
+        assert_eq!(remote_inode(&line("00000000000000000000000001000000", "01")), None);
+        assert_eq!(remote_inode(""), None);
     }
 
     /// Linux: GNOME (auch Wayland), KDE/andere über org.freedesktop.ScreenSaver, sonst xprintidle.

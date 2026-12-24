@@ -138,15 +138,34 @@ function backendMsg(msg) {
   return hit ? hit[1] + msg.slice(hit[0].length) : msg;
 }
 
+// Text mit Dauer, wenn eine Wartezeit bekannt ist (ab 1 Minute), z. B. „… in der Warteschlange seit 12 Min“. Ältere
+// Programmversionen auf anderen Rechnern melden keine Wartezeit: dann ohne Dauer.
+function sinceText(key, seconds) {
+  const timed = window.I18N.de[`${key}_since`];
+  return timed && seconds >= 60 ? t(`${key}_since`).replace('{time}', fmtMinutes(Math.floor(seconds / 60))) : t(key);
+}
+// Zustand eines Rechners als Text
+const reasonText = (st) => sinceText(st?.reason || 'status.starting', st?.waiting_seconds);
+
+// „Heute gerechnet: 3 Std 10 Min von 4 Std“; vor der ersten Minute und nach Mitternacht leer
+function todayText(day) {
+  const d = new Date();
+  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (day?.date !== date || day.running_seconds < 60) return '';
+  const time = (sec) => (sec < 60 ? `0 ${t('time.m')}` : fmtMinutes(Math.floor(sec / 60)));
+  return t('start.today').replace('{work}', time(day.working_seconds)).replace('{run}', time(day.running_seconds));
+}
+
 function renderStatus(st) {
   if (!st) return;
   const on = st.running;
   const s = state.settings;
   $('dot').classList.toggle('on', on);
   // Hauptzeile: Zustand der Kerne; die Grafikkarte steht daneben (eigener Miner, eigener Pause-Knopf)
-  $('status-text').textContent = s.enabled ? t(st.reason) : t('status.paused_user');
+  $('status-text').textContent = s.enabled ? reasonText(st) : t('status.paused_user');
   $('status-detail').textContent = s.enabled ? statusParts(st, s).join(' · ') : '';
   $('v-cores').textContent = st.threads ? st.threads : '0';
+  $('v-today').textContent = todayText(st.today);
   $('v-rate').textContent = st.rate != null ? `${fmtNum(Math.round(st.rate))} it/s` : '–';
   // Rechnet die Grafikkarte, steht unter der Gesamtleistung, was von wem kommt
   $('v-rate-note').textContent = st.gpu ? `${t('start.cores_short')} ${fmtNum(Math.round(st.cpu_rate || 0))} · ${t('start.gpu')} ${fmtNum(Math.round(st.gpu_rate || 0))} it/s` : '';
@@ -172,7 +191,7 @@ function renderPartsNow(st) {
     const what = p.gpu ? t('start.gpu') : `${p.threads} ${t(p.threads === 1 ? 'start.core' : 'start.cores')}`;
     const rate = p.rate != null ? ` (${fmtNum(Math.round(p.rate))} it/s)` : '';
     const line = document.createElement('div');
-    line.textContent = `${targetName(p.target)}: ${what}, ${t(`start.state_${p.state || 'starting'}`)}${rate}`;
+    line.textContent = `${targetName(p.target)}: ${what}, ${sinceText(`start.state_${p.state || 'starting'}`, p.waiting_seconds)}${rate}`;
     box.appendChild(line);
   }
 }
@@ -200,7 +219,7 @@ function renderNeural() {
     if (!m.running) el.className = 'off';
     const sw = document.createElement('span'); sw.className = 'sw'; sw.style.setProperty('--c', vizColor(i));
     let txt = m.running ? (m.rate != null ? `${fmtNum(Math.round(m.rate))} it/s` : '–')
-      : m.offline ? t('viz.offline') : m.paused ? t('status.paused_user') : t(m.reason || 'status.starting');
+      : m.offline ? t('viz.offline') : m.paused ? t('status.paused_user') : reasonText(m);
     if (full && m.running) txt += ` · ${m.threads} ${t('start.cores')}`;
     const tally = i === 0 ? ownTally(epoch) : (m.epoch_tally?.epoch === epoch ? m.epoch_tally : null);
     if (full && tally?.solutions != null) txt += ` · ${t('viz.sols').replace('{n}', fmtNum(tally.solutions))}`;
@@ -458,7 +477,7 @@ function renderFleet() {
   const body = $('fleet-body'); body.replaceChildren();
   const pc = state.status || {};
   const me = document.createElement('tr');
-  me.append(cell(t('srv.this_pc')), cell(t(pc.reason || 'status.starting'), pc.running ? 'accent' : 'off'),
+  me.append(cell(t('srv.this_pc')), cell(reasonText(pc), pc.running ? 'accent' : 'off'),
     cell(pc.running ? String(pc.threads) : '0', 'num'), cell(pc.rate != null ? `${fmtNum(Math.round(pc.rate))} it/s` : '–', 'num'));
   body.appendChild(me);
   for (const s of servers) {
@@ -466,7 +485,7 @@ function renderFleet() {
     let stateTxt = t('srv.loading'); let cls = 'off'; let c = '–'; let r = '–';
     if (st && st.ok) {
       const x = st.v.status;
-      stateTxt = st.v.settings.enabled ? t(x.reason) : t('status.paused_user');
+      stateTxt = st.v.settings.enabled ? reasonText(x) : t('status.paused_user');
       cls = x.running ? 'accent' : 'off';
       c = x.running ? String(x.threads) : '0';
       r = x.rate != null ? `${fmtNum(Math.round(x.rate))} it/s` : '–';
@@ -1295,7 +1314,7 @@ function renderServers() {
   let running = pc.running ? 1 : 0; let rate = pc.rate || 0; let cores = pc.running ? pc.threads : 0;
   // Dieser PC zuerst
   const me = document.createElement('tr');
-  me.append(cell('–', 'center'), cell(t('srv.this_pc')), cell('–'), cell(t(pc.reason || 'status.starting'), pc.running ? 'accent' : 'off'),
+  me.append(cell('–', 'center'), cell(t('srv.this_pc')), cell('–'), cell(reasonText(pc), pc.running ? 'accent' : 'off'),
     cell(pc.running ? String(pc.threads) : '0', 'num'), cell(pc.rate != null ? `${Math.round(pc.rate)} it/s` : '–', 'num'), cell(forText(state.settings)));
   me.addEventListener('click', () => show('start'));
   body.appendChild(me);
@@ -1306,7 +1325,7 @@ function renderServers() {
     let stateTxt = t('srv.loading'); let cls = 'off'; let c = '–'; let r = '–'; let who = '–'; let diff = [];
     if (st && st.ok) {
       const x = st.v.status;
-      stateTxt = st.v.settings.enabled ? t(x.reason) : t('status.paused_user');
+      stateTxt = st.v.settings.enabled ? reasonText(x) : t('status.paused_user');
       cls = x.running ? 'accent' : 'off';
       if (x.error && !x.running && st.v.settings.enabled) { stateTxt = t('srv.miner_error'); cls = 'bad'; }
       if (x.miner_target && x.miner_version && x.miner_target !== x.miner_version) stateTxt += ` · ${t('miner.updating_short')}`;
@@ -1356,7 +1375,7 @@ function renderDetail() {
   const alias = v.device?.alias ? ` · ${t('srv.pool_name')} ${v.device.alias}` : '';
   $('d-info').textContent = `${s.host} · ${v.hostname || ''} · ${hw.cores} ${t('start.cores')}, ${hw.ram_gb} GB · ${t('srv.version')} ${v.version}${alias}`;
   $('d-dot').classList.toggle('on', x.running);
-  $('d-state').textContent = `${v.settings.enabled ? t(x.reason) : t('status.paused_user')}${x.running ? ` · ${x.threads} ${t('start.cores')}${x.gpu ? ` + ${t('start.gpu')}` : ''}` : ''}${x.rate != null ? ` · ${Math.round(x.rate)} it/s` : ''}`;
+  $('d-state').textContent = `${v.settings.enabled ? reasonText(x) : t('status.paused_user')}${x.running ? ` · ${x.threads} ${t('start.cores')}${x.gpu ? ` + ${t('start.gpu')}` : ''}` : ''}${x.rate != null ? ` · ${Math.round(x.rate)} it/s` : ''}`;
   // GPU-Schalter nur bei Rechnern, deren App ihn kennt (ab dieser Version meldet sie die Grafikkarten)
   const gpuFound = gpuText(hw);
   $('d-gpu-row').hidden = gpuFound == null;

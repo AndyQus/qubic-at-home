@@ -2,7 +2,7 @@
 //! Wird von der App (mit Fenster) und vom Server-Dienst (ohne Bildschirm) gleich benutzt.
 
 use crate::api::{self, Api, Device};
-use crate::controller::{decide, decide_gpu, Inputs, PartStatus, Status};
+use crate::controller::{decide, decide_gpu, BatteryGate, Inputs, LoadGate, PartStatus, Status};
 use crate::hardware::{self, Hardware};
 use crate::keys::DeviceKey;
 use crate::miner::{Kind, Miner};
@@ -10,6 +10,7 @@ use crate::monitor;
 use crate::payouts::{Ledger, Payout};
 use crate::settings::{self, looks_like_seed, Mode, Settings};
 use crate::split;
+use crate::tally::DayTally;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -372,6 +373,15 @@ const WORK_STATE_TICKS: u8 = 3;
 /// (z. B. am Modus des Tokens), nicht am Rechner.
 const IDLE_WARN_TICKS: u32 = 360;
 
+/// Dauer eines Takts der Steuerung in Sekunden (eine Messung)
+const TICK_SECONDS: u64 = 5;
+
+/// Messungen (je 5 Sekunden), bis die Verbindung zum Verteiler von qubic.li als fehlend bzw. wieder stehend gilt. Ist
+/// der Verteiler voll, verbindet sich der Rechenprozess alle 30 Sekunden kurz neu und wird abgewiesen: Eine einzelne
+/// Messung mit Verbindung zählt deshalb nicht.
+const LINK_LOST_TICKS: u8 = 8;
+const LINK_BACK_TICKS: u8 = 2;
+
 /// Beobachtet die Rechenprozesse des qli-Clients und meldet Wechsel fürs Protokoll. Der Client gibt deren eigene
 /// Ausgabe nicht weiter; so sieht man trotzdem, ob ein Rechenprozess läuft, endet oder auf Arbeit vom Pool wartet.
 #[derive(Default)]
@@ -386,9 +396,47 @@ struct WorkWatch {
     /// Messungen ohne Arbeit vom Pool seit der letzten Arbeit. Übersteht Neustarts des Clients: Die App startet ihn
     /// öfter neu (Last, Aufteilung), und jeder Neustart allein ändert nichts daran, dass der Pool nichts schickt.
     idle_ticks: u32,
+    /// Der wartende Rechenprozess hat keine Verbindung zum Verteiler (voll oder nicht erreichbar)
+    no_gateway: bool,
+    /// Aufeinanderfolgende Messungen, die gegen `no_gateway` sprechen
+    link_ticks: u8,
 }
 
 impl WorkWatch {
+    /// Verbindung des Rechenprozesses zum Verteiler (`monitor::has_remote_connection`), nach `update` aufrufen. Zählt
+    /// nur, solange er auf Arbeit wartet. Ergebnis: Protokollzeile bei einem Wechsel.
+    fn update_link(&mut self, connected: Option<bool>, en: bool) -> Option<String> {
+        let Some(connected) = connected.filter(|_| self.state == Some(monitor::WorkState::WaitingForPool)) else {
+            self.no_gateway = false;
+            self.link_ticks = 0;
+            return None;
+        };
+        if connected != self.no_gateway {
+            self.link_ticks = 0;
+            return None;
+        }
+        self.link_ticks += 1;
+        if self.link_ticks < if connected { LINK_BACK_TICKS } else { LINK_LOST_TICKS } {
+            return None;
+        }
+        self.no_gateway = !connected;
+        self.link_ticks = 0;
+        Some(if connected {
+            tr(en, "Verbindung zum Verteiler von qubic.li steht wieder, warte auf Aufgaben".into(), "Connected to the qubic.li gateway again, waiting for tasks".into())
+        } else {
+            tr(
+                en,
+                "Keine Verbindung zum Verteiler von qubic.li: Er ist voll oder nicht erreichbar. Der Miner versucht es von selbst weiter".into(),
+                "No connection to the qubic.li gateway: it is full or unreachable. The miner keeps trying by itself".into(),
+            )
+        })
+    }
+
+    /// Sekunden ohne Arbeit vom Pool, solange der Miner darauf wartet
+    fn waiting_seconds(&self) -> Option<u64> {
+        (self.state == Some(monitor::WorkState::WaitingForPool)).then(|| u64::from(self.idle_ticks) * TICK_SECONDS)
+    }
+
     /// Neuer Messwert. `client` ist die PID des laufenden Clients (None: Miner läuft nicht). Ergebnis: Protokollzeilen
     /// (auf Englisch, wenn `en`).
     fn update(&mut self, client: Option<u32>, workers: &[(u32, String)], rate: Option<f64>, en: bool) -> Vec<String> {
@@ -457,8 +505,11 @@ impl WorkWatch {
         self.state == Some(monitor::WorkState::WaitingForPool) && self.idle_ticks >= IDLE_WARN_TICKS
     }
 
-    /// Zustand für die Anzeige: "working", "waiting", "waiting_long", "no_worker" (None: gerade gestartet)
+    /// Zustand für die Anzeige: "working", "waiting", "waiting_long", "no_gateway", "no_worker" (None: gerade gestartet)
     fn state_name(&self) -> Option<String> {
+        if self.no_gateway {
+            return Some("no_gateway".to_string());
+        }
         if self.long_idle() {
             return Some("waiting_long".to_string());
         }
@@ -471,8 +522,41 @@ fn tr(en: bool, de: String, en_text: String) -> String {
     if en { en_text } else { de }
 }
 
-/// So viele Messungen (je 5 Sekunden) hintereinander muss die fremde Last über der Schwelle liegen.
-const HIGH_LOAD_TICKS: u8 = 6;
+/// So lange muss eine neue Kernzahl unverändert bleiben, bevor laufende Miner damit neu starten.
+const SETTLE_SECONDS: u64 = 20;
+
+/// Bündelt Änderungen der Kernzahl: Jede startet den Miner neu, und er steht danach beim Pool wieder hinten an. Wer
+/// mehrmals hintereinander speichert, bekommt so nur einen Neustart. Anhalten, Starten und ein anderer Empfänger
+/// gelten immer sofort.
+#[derive(Default)]
+struct Settle {
+    applied: Vec<(String, u32)>,
+    pending: Option<(Vec<(String, u32)>, u64)>,
+}
+
+impl Settle {
+    /// Gewünschte Aufteilung, `elapsed` Sekunden nach der vorigen Messung. `running`: Kerne rechnen gerade.
+    /// Ergebnis: geltende Aufteilung und ob gerade eine neue Wartezeit begonnen hat.
+    fn update(&mut self, wanted: Vec<(String, u32)>, running: bool, elapsed: u64) -> (Vec<(String, u32)>, bool) {
+        let same_recipients = wanted.len() == self.applied.len() && wanted.iter().all(|(k, _)| self.applied.iter().any(|(a, _)| a == k));
+        if !running || !same_recipients || wanted == self.applied {
+            self.pending = None;
+            self.applied = wanted;
+            return (self.applied.clone(), false);
+        }
+        let waited = match &self.pending {
+            Some((p, s)) if *p == wanted => Some(s + elapsed),
+            _ => None,
+        };
+        if waited.is_some_and(|s| s >= SETTLE_SECONDS) {
+            self.pending = None;
+            self.applied = wanted;
+            return (self.applied.clone(), false);
+        }
+        self.pending = Some((wanted, waited.unwrap_or(0)));
+        (self.applied.clone(), waited.is_none())
+    }
+}
 
 /// Zustand eines Miners zwischen den Takten der Steuerung.
 struct Lane {
@@ -622,14 +706,20 @@ async fn drive(core: &Core, miner: &mut Miner, lane: &mut Lane, want: bool, thre
 
 /// Zustand fürs Protokoll und die Anzeige: „wartet auf Arbeit vom Pool“ bzw. „kein Rechenprozess“ statt nur „läuft“.
 /// Bei mehreren Minern gilt: Rechnet einer, rechnet der Teil; sonst wartet er, wenn einer wartet. `long_idle`: Einer
-/// wartet schon so lange, dass es kein normaler Schub mehr ist (siehe `IDLE_WARN_TICKS`).
-fn work_reason(reason: &str, states: &[Option<monitor::WorkState>], long_idle: bool) -> String {
+/// wartet schon so lange, dass es kein normaler Schub mehr ist (siehe `IDLE_WARN_TICKS`). `no_gateway`: Kein wartender
+/// Miner hat eine Verbindung zum Verteiler.
+fn work_reason(reason: &str, states: &[Option<monitor::WorkState>], long_idle: bool, no_gateway: bool) -> String {
     use monitor::WorkState::*;
     if reason != "status.running" || states.contains(&Some(Working)) {
         return reason.to_string();
     }
     if states.contains(&Some(WaitingForPool)) {
-        if long_idle { "status.waiting_pool_long" } else { "status.waiting_pool" }.to_string()
+        match (no_gateway, long_idle) {
+            (true, _) => "status.no_gateway",
+            (_, true) => "status.waiting_pool_long",
+            _ => "status.waiting_pool",
+        }
+        .to_string()
     } else if states.contains(&Some(NoWorker)) {
         "status.no_worker".to_string()
     } else {
@@ -673,12 +763,25 @@ fn assign_slots(slots: &mut [Option<String>], parts: &[(String, u32)], primary: 
     }
 }
 
+/// Verbindung der Rechenprozesse zum Verteiler von qubic.li (None ohne Rechenprozess oder wenn nicht feststellbar)
+fn link(workers: &[(u32, String)]) -> Option<bool> {
+    if workers.is_empty() {
+        return None;
+    }
+    monitor::has_remote_connection(&workers.iter().map(|(pid, _)| *pid).collect::<Vec<_>>())
+}
+
 /// Steuer-Takt: alle 5 Sekunden entscheiden, ob und wie gerechnet wird. `on_status` bekommt jeden neuen Zustand.
 /// Für die Kerne läuft je Empfänger ein qli-Client mit seiner Kernzahl, für die Grafikkarte ein eigener; alle starten
 /// und halten unabhängig voneinander an.
 pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status) + Send + 'static) {
     let mut load = monitor::LoadMeter::new();
-    let mut high_count = 0u8;
+    let mut load_gate = LoadGate::default();
+    let mut battery_gate = BatteryGate::default();
+    let mut settle = Settle::default();
+    // Haben die Kerne im vorigen Takt gerechnet?
+    let mut cpu_was_running = false;
+    let mut today = DayTally::load(&core.dir);
     let mut manifest: Option<(api::MinerManifest, std::time::Instant)> = None;
     let mut manifest_error: Option<String> = None;
     let mut manifest_retry = std::time::Instant::now();
@@ -697,7 +800,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
     // Zuletzt ein Programm im Vollbild gesehen (für die Wartezeit der Grafikkarte danach)
     let mut fullscreen_seen: Option<std::time::Instant> = None;
     loop {
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        tokio::time::sleep(Duration::from_secs(TICK_SECONDS)).await;
         let elapsed = last_tick.elapsed().as_secs().min(30);
         last_tick = std::time::Instant::now();
         core.reload_settings_if_changed();
@@ -715,7 +818,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             hub.dir().to_path_buf()
         };
         let other = load.other_load(&miner_dir);
-        high_count = if other > s.load_threshold as f32 { high_count.saturating_add(1) } else { 0 };
+        let high_load = load_gate.update(other > s.load_threshold as f32, elapsed);
         let now = chrono::Local::now();
         let minutes = now.format("%H").to_string().parse::<u32>().unwrap_or(0) * 60 + now.format("%M").to_string().parse::<u32>().unwrap_or(0);
         let inputs = Inputs {
@@ -723,9 +826,8 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             hardware_ok: core.hardware.supported,
             minutes_now: minutes,
             idle_seconds: idle,
-            on_battery: battery,
-            // Erst nach 30 Sekunden durchgehend hoher Last anhalten: kurze Spitzen (Programmstart, Laden) zählen nicht
-            high_load: high_count >= HIGH_LOAD_TICKS,
+            on_battery: battery_gate.update(battery, elapsed),
+            high_load,
             fullscreen_seconds: fullscreen_seen.map(|t| t.elapsed().as_secs()),
         };
         let (threads, reason) = decide(&s, &inputs);
@@ -797,6 +899,14 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
                 None => parts.insert(0, (primary.clone(), orphaned)),
             }
         }
+        let (parts, held) = settle.update(parts, cpu_was_running, elapsed);
+        if held {
+            core.miner.lock().await.note(&tr(
+                en,
+                format!("Neue Kernzahl gilt in {SETTLE_SECONDS} Sekunden (fasst weitere Änderungen zusammen)"),
+                format!("New number of cores applies in {SETTLE_SECONDS} seconds (combines further changes)"),
+            ));
+        }
         assign_slots(&mut slot_keys, &parts, &primary);
         let shorts = core.short_names(&s, en);
         let short = |k: &str| shorts.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_else(|| "???".into());
@@ -852,6 +962,8 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         let mut parts_status = Vec::new();
         let mut cpu_states = Vec::new();
         let mut cpu_long_idle = false;
+        // Länge der Wartezeit; ohne Verteiler nur, wenn keinem wartenden Miner eine Verbindung bleibt
+        let (mut cpu_waiting, mut cpu_no_gateway): (Option<u64>, Option<bool>) = (None, None);
         let (mut cpu_threads, mut cpu_rate, mut sols): (u32, Option<f64>, Option<[u32; 3]>) = (0, None, None);
         let add_sols = |sum: Option<[u32; 3]>, x: Option<[u32; 3]>| match (sum, x) {
             (a, None) => a,
@@ -865,18 +977,27 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             for line in cpu_lanes[i].watch.update(pid, &workers, miner.rate(), en) {
                 miner.note(&line);
             }
+            if let Some(line) = cpu_lanes[i].watch.update_link(link(&workers), en) {
+                miner.note(&line);
+            }
             if run {
                 cpu_threads += miner.threads;
                 cpu_rate = sum_opt(cpu_rate, miner.rate());
                 sols = add_sols(sols, miner.sols());
                 cpu_states.push(cpu_lanes[i].watch.state);
                 cpu_long_idle |= cpu_lanes[i].watch.long_idle();
+                let waiting = cpu_lanes[i].watch.waiting_seconds();
+                if waiting.is_some() {
+                    cpu_waiting = cpu_waiting.max(waiting);
+                    cpu_no_gateway = Some(cpu_no_gateway.unwrap_or(true) && cpu_lanes[i].watch.no_gateway);
+                }
                 parts_status.push(PartStatus {
                     target: slot_keys[i].clone().unwrap_or_default(),
                     gpu: false,
                     threads: miner.threads,
                     rate: miner.rate(),
                     state: cpu_lanes[i].watch.state_name(),
+                    waiting_seconds: waiting,
                 });
             }
         }
@@ -886,16 +1007,23 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         for line in gpu_lane.watch.update(gpu_pid, &gpu_workers, gpu.rate(), en) {
             gpu.note(&line);
         }
+        if let Some(line) = gpu_lane.watch.update_link(link(&gpu_workers), en) {
+            gpu.note(&line);
+        }
         let gpu_rate = if gpu_run { gpu.rate() } else { None };
         if gpu_run {
             sols = add_sols(sols, gpu.sols());
-            parts_status.push(PartStatus { target: gpu_key.clone(), gpu: true, threads: 0, rate: gpu_rate, state: gpu_lane.watch.state_name() });
+            parts_status.push(PartStatus { target: gpu_key.clone(), gpu: true, threads: 0, rate: gpu_rate, state: gpu_lane.watch.state_name(), waiting_seconds: gpu_lane.watch.waiting_seconds() });
         }
         let cpu_run = cpu_threads > 0;
         let any = cpu_run || gpu_run;
-        if any {
+        cpu_was_running = cpu_run;
+        // Rechenzeit ist nur, was wirklich gerechnet wurde; Warten auf Arbeit vom Pool zählt nicht
+        let working = cpu_rate.unwrap_or(0.0) + gpu_rate.unwrap_or(0.0) > 0.0;
+        if working {
             cpus[0].with_tally(|t| t.add_seconds(elapsed));
         }
+        today.add(&now.format("%Y-%m-%d").to_string(), any, working, elapsed);
         match awake.set(s.keep_awake && any) {
             Ok(()) => awake_error_noted = false,
             // Nur einmal ins Protokoll, nicht alle 5 Sekunden
@@ -907,6 +1035,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         }
         if tally_saved.elapsed() > Duration::from_secs(60) {
             cpus[0].tally().save(&core.dir);
+            today.save(&core.dir);
             tally_saved = std::time::Instant::now();
         }
         let running_cpu = cpus.iter().find(|c| c.running_version.is_some());
@@ -915,13 +1044,17 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             .or_else(|| gpu.running_version.clone())
             .or_else(|| cpus.iter().find_map(|c| c.version.clone()))
             .or_else(|| gpu.version.clone());
+        let cpu_reason = work_reason(reason, &cpu_states, cpu_long_idle, cpu_no_gateway == Some(true));
         let status = Status {
+            // Rechnet einer der Miner für die Kerne, wartet der Teil nicht
+            waiting_seconds: cpu_waiting.filter(|_| cpu_reason != "status.running"),
+            today: today.clone(),
             target: parts_status.first().map(|p| p.target.clone()),
             running: any,
             threads: cpu_threads,
             gpu: gpu_run,
-            reason: work_reason(reason, &cpu_states, cpu_long_idle),
-            gpu_reason: s.gpu.then(|| work_reason(gpu_reason, &[gpu_lane.watch.state], gpu_lane.watch.long_idle())),
+            reason: cpu_reason,
+            gpu_reason: s.gpu.then(|| work_reason(gpu_reason, &[gpu_lane.watch.state], gpu_lane.watch.long_idle(), gpu_lane.watch.no_gateway)),
             rate: sum_opt(cpu_rate, gpu_rate),
             cpu_rate,
             gpu_rate,
@@ -1053,6 +1186,63 @@ mod tests {
     }
 
     #[test]
+    fn link_to_the_gateway_needs_confirmation() {
+        let w = [(10, "qli-worker-AVX2".to_string())];
+        let mut ww = WorkWatch::default();
+        assert_eq!(ww.update_link(Some(false), false), None, "vor der ersten Messung ohne Folgen");
+        for _ in 0..WORK_STATE_TICKS {
+            ww.update(Some(1), &w, Some(0.0), false);
+        }
+        assert_eq!(ww.waiting_seconds(), Some(u64::from(WORK_STATE_TICKS) * TICK_SECONDS));
+        for _ in 0..LINK_LOST_TICKS - 1 {
+            assert_eq!(ww.update_link(Some(false), false), None);
+        }
+        assert!(ww.update_link(Some(false), false).unwrap().starts_with("Keine Verbindung zum Verteiler"));
+        assert_eq!(ww.state_name().as_deref(), Some("no_gateway"));
+        // Voller Verteiler: alle 30 Sekunden kurz verbunden und abgewiesen, das hebt den Zustand nicht auf
+        for _ in 0..4 {
+            assert_eq!(ww.update_link(Some(true), false), None);
+            assert_eq!(ww.update_link(Some(false), false), None);
+        }
+        assert!(ww.no_gateway);
+        assert_eq!(ww.update_link(Some(true), true), None);
+        assert_eq!(ww.update_link(Some(true), true).as_deref(), Some("Connected to the qubic.li gateway again, waiting for tasks"));
+        assert_eq!(ww.state_name().as_deref(), Some("waiting"));
+        // Rechnet der Miner, spielt die Verbindung keine Rolle
+        for _ in 0..WORK_STATE_TICKS {
+            ww.update(Some(1), &w, Some(9.0), false);
+        }
+        for _ in 0..LINK_LOST_TICKS {
+            assert_eq!(ww.update_link(Some(false), false), None);
+        }
+        assert_eq!((ww.no_gateway, ww.waiting_seconds()), (false, None));
+    }
+
+    #[test]
+    fn core_changes_are_combined() {
+        let p = |v: &[(&str, u32)]| v.iter().map(|(k, c)| (k.to_string(), *c)).collect::<Vec<_>>();
+        let mut s = Settle::default();
+        assert_eq!(s.update(p(&[("self", 5)]), false, 5), (p(&[("self", 5)]), false), "Start sofort");
+        // 5 → 3 → 1 kurz nacheinander: die laufenden 5 bleiben, bis die letzte Änderung 20 Sekunden gilt
+        assert_eq!(s.update(p(&[("self", 3)]), true, 5), (p(&[("self", 5)]), true));
+        assert_eq!(s.update(p(&[("self", 3)]), true, 5), (p(&[("self", 5)]), false));
+        assert_eq!(s.update(p(&[("self", 1)]), true, 5), (p(&[("self", 5)]), true));
+        for _ in 0..3 {
+            assert_eq!(s.update(p(&[("self", 1)]), true, 5).0, p(&[("self", 5)]));
+        }
+        assert_eq!(s.update(p(&[("self", 1)]), true, 5), (p(&[("self", 1)]), false));
+        // Zurückgenommene Änderung: nichts passiert
+        assert!(s.update(p(&[("self", 2)]), true, 5).1);
+        assert_eq!(s.update(p(&[("self", 1)]), true, 5), (p(&[("self", 1)]), false));
+        // Anderer oder weiterer Empfänger und Anhalten: sofort
+        assert_eq!(s.update(p(&[("a", 1)]), true, 5).0, p(&[("a", 1)]));
+        assert_eq!(s.update(p(&[("a", 1), ("b", 1)]), true, 5).0, p(&[("a", 1), ("b", 1)]));
+        assert_eq!(s.update(vec![], true, 5).0, vec![]);
+        // Kerne ruhen (z. B. pausiert): neue Kernzahl gilt sofort
+        assert_eq!(s.update(p(&[("a", 4)]), false, 5), (p(&[("a", 4)]), false));
+    }
+
+    #[test]
     fn manifest_interval_shorter_around_epoch_change() {
         use chrono::TimeZone;
         let at = |s: &str| chrono::Utc.from_utc_datetime(&chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap());
@@ -1119,10 +1309,11 @@ mod tests {
     #[test]
     fn work_reason_over_several_miners() {
         use monitor::WorkState::*;
-        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), Some(Working)], true), "status.running");
-        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], false), "status.waiting_pool");
-        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], true), "status.waiting_pool_long");
-        assert_eq!(work_reason("status.high_load", &[], true), "status.high_load");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), Some(Working)], true, true), "status.running");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], false, false), "status.waiting_pool");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool), None], true, false), "status.waiting_pool_long");
+        assert_eq!(work_reason("status.running", &[Some(WaitingForPool)], true, true), "status.no_gateway");
+        assert_eq!(work_reason("status.high_load", &[], true, true), "status.high_load");
     }
 
     #[test]

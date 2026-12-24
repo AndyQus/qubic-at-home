@@ -83,9 +83,12 @@
       gpu_reason: s.gpu ? (s.gpu_paused ? 'status.paused_gpu' : 'status.running') : null,
       rate: threads || gpuOn ? (threads ? cpuRate : 0) + (gpuRate || 0) : null, cpu_rate: threads ? cpuRate : null, gpu_rate: gpuRate, miner_version: '3.14.1.0', error: null,
       miner_target: '3.14.1.0', miner_mandatory: false, miner_updated: { from: '3.14.0.0', to: '3.14.1.0', at: Math.floor(started / 1000) },
+      // Heute 4 Std gelaufen, davon 3 Std 10 Min gerechnet
+      today: { date: new Date().toLocaleDateString('sv-SE'), running_seconds: 14_400 + Math.floor((Date.now() - started) / 1000), working_seconds: 11_400 + Math.floor((Date.now() - started) / 1000) },
+      waiting_seconds: null,
       idle_seconds: 600, on_battery: false, other_load: 5,
       target: primary(s),
-      parts: s.cpu_paused ? (gpuOn ? [gpuPart(s)] : []) : [...allocate(s, threads).map(([target, n], i) => ({ target, gpu: false, threads: n, rate: n * (110 + Math.random() * 20), state: i % 2 ? 'waiting' : 'working' })), ...(gpuOn ? [gpuPart(s)] : [])],
+      parts: s.cpu_paused ? (gpuOn ? [gpuPart(s)] : []) : [...allocate(s, threads).map(([target, n], i) => ({ target, gpu: false, threads: n, rate: i % 2 ? 0 : n * (110 + Math.random() * 20), state: i % 2 ? 'waiting' : 'working', waiting_seconds: i % 2 ? 240 : null })), ...(gpuOn ? [gpuPart(s)] : [])],
     };
   }
 

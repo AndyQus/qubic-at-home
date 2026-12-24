@@ -16,7 +16,7 @@ pub struct EpochTally {
     pub solutions: u64,
     /// Abgelehnte Lösungen in dieser Epoche („R:c“)
     pub rejected: u64,
-    /// Sekunden, die der Miner in dieser Epoche gerechnet hat
+    /// Sekunden, in denen dieser PC in dieser Epoche wirklich gerechnet hat (Warten auf Arbeit vom Pool zählt nicht)
     pub seconds: u64,
 }
 
@@ -46,6 +46,42 @@ impl EpochTally {
     pub fn add_seconds(&mut self, s: u64) {
         if self.epoch.is_some() {
             self.seconds += s;
+        }
+    }
+}
+
+const DAY_FILE: &str = "day_tally.json";
+
+/// Laufzeit des Miners an einem Tag (Ortszeit) und davon die Zeit, in der er wirklich gerechnet hat. Der Rest ist
+/// Warten auf Arbeit vom Pool. Pausen zählen in keiner der beiden Zahlen.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct DayTally {
+    /// Tag, z. B. "2026-12-24"
+    pub date: String,
+    pub running_seconds: u64,
+    pub working_seconds: u64,
+}
+
+impl DayTally {
+    pub fn load(dir: &Path) -> Self {
+        std::fs::read_to_string(dir.join(DAY_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self, dir: &Path) {
+        let _ = std::fs::write(dir.join(DAY_FILE), serde_json::to_vec_pretty(self).unwrap_or_default());
+    }
+
+    /// Schreibt `seconds` gut; ein neuer Tag beginnt bei null.
+    pub fn add(&mut self, today: &str, running: bool, working: bool, seconds: u64) {
+        if self.date != today {
+            *self = DayTally { date: today.to_string(), ..Default::default() };
+        }
+        if running {
+            self.running_seconds += seconds;
+            if working {
+                self.working_seconds += seconds;
+            }
         }
     }
 }
@@ -135,9 +171,23 @@ mod tests {
     }
 
     #[test]
+    fn day_counts_running_and_working_time() {
+        let mut d = DayTally::default();
+        d.add("2026-12-24", true, false, 60);
+        d.add("2026-12-24", true, true, 30);
+        d.add("2026-12-24", false, false, 500); // Pause
+        assert_eq!(d, DayTally { date: "2026-12-24".into(), running_seconds: 90, working_seconds: 30 });
+        d.add("2026-12-25", true, true, 5);
+        assert_eq!(d, DayTally { date: "2026-12-25".into(), running_seconds: 5, working_seconds: 5 });
+    }
+
+    #[test]
     fn survives_saving() {
         let dir = std::env::temp_dir().join(format!("ah-tally-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
+        let d = DayTally { date: "2026-12-24".into(), running_seconds: 90, working_seconds: 30 };
+        d.save(&dir);
+        assert_eq!(DayTally::load(&dir), d);
         let t = EpochTally { epoch: Some(244), solutions: 7, rejected: 0, seconds: 120 };
         t.save(&dir);
         assert_eq!(EpochTally::load(&dir), t);

@@ -14,8 +14,11 @@ pub struct PartStatus {
     /// Kerne dieses Miners (Grafikkarte: 0)
     pub threads: u32,
     pub rate: Option<f64>,
-    /// "working" (Pool schickt Arbeit), "waiting" (wartet auf Arbeit), "no_worker"; None: gerade gestartet
+    /// "working" (Pool schickt Arbeit), "waiting"/"waiting_long" (wartet auf Arbeit), "no_gateway" (keine Verbindung
+    /// zum Verteiler von qubic.li), "no_worker"; None: gerade gestartet
     pub state: Option<String>,
+    /// Sekunden ohne Arbeit vom Pool (auch über Neustarts des Miners hinweg); None, solange er rechnet oder startet
+    pub waiting_seconds: Option<u64>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -57,6 +60,62 @@ pub struct Status {
     pub sols: Option<[u32; 3]>,
     /// Lösungen dieses PCs in der laufenden Epoche (über Neustarts hinweg gezählt)
     pub epoch_tally: crate::tally::EpochTally,
+    /// So lange warten die Kerne schon auf Arbeit vom Pool (Sekunden); None, wenn sie rechnen oder ruhen
+    pub waiting_seconds: Option<u64>,
+    /// Heute: Laufzeit des Miners und davon wirklich gerechnete Zeit
+    pub today: crate::tally::DayTally,
+}
+
+/// So lange müssen andere Programme durchgehend viel rechnen, bis der Miner anhält …
+const LOAD_PAUSE_SECONDS: u64 = 180;
+/// … und so lange muss danach Ruhe sein, bis er weiterrechnet.
+const LOAD_RESUME_SECONDS: u64 = 60;
+/// So lange darf das Stromkabel ab sein, bevor der Miner anhält.
+const BATTERY_GRACE_SECONDS: u64 = 120;
+
+/// Pause bei fremder Last mit Anlauf und Nachlauf. Jede Pause beendet den qli-Client, und nach dem Neustart steht er
+/// beim Pool wieder hinten an (Minuten). Kurze Lastspitzen sollen das nicht auslösen; der Miner läuft ohnehin mit
+/// niedriger Priorität und macht anderen Programmen Platz.
+#[derive(Default)]
+pub struct LoadGate {
+    paused: bool,
+    /// So lange sprechen die Messungen schon durchgehend für den anderen Zustand
+    seconds: u64,
+}
+
+impl LoadGate {
+    /// Neue Messung (`over`: fremde Last über der Schwelle), `elapsed` Sekunden nach der vorigen. Ergebnis: pausieren?
+    pub fn update(&mut self, over: bool, elapsed: u64) -> bool {
+        if over == self.paused {
+            self.seconds = 0;
+        } else {
+            self.seconds += elapsed;
+            if self.seconds >= if self.paused { LOAD_RESUME_SECONDS } else { LOAD_PAUSE_SECONDS } {
+                self.paused = over;
+                self.seconds = 0;
+            }
+        }
+        self.paused
+    }
+}
+
+/// Akkubetrieb mit Schonfrist: Kurzes Umstecken hält den Miner nicht an. Wer die App im Akkubetrieb startet, bekommt
+/// keine Frist (der Miner läuft dann noch nicht).
+#[derive(Default)]
+pub struct BatteryGate {
+    grace: u64,
+}
+
+impl BatteryGate {
+    /// Neue Messung, `elapsed` Sekunden nach der vorigen. Ergebnis: gilt als Akkubetrieb (None: unbekannt)?
+    pub fn update(&mut self, on_battery: Option<bool>, elapsed: u64) -> Option<bool> {
+        if on_battery != Some(true) {
+            self.grace = BATTERY_GRACE_SECONDS;
+            return on_battery;
+        }
+        self.grace = self.grace.saturating_sub(elapsed);
+        Some(self.grace == 0)
+    }
 }
 
 pub struct Inputs {
@@ -64,8 +123,9 @@ pub struct Inputs {
     pub hardware_ok: bool,
     pub minutes_now: u32,
     pub idle_seconds: Option<u64>,
+    /// Akkubetrieb, nach Ablauf der Schonfrist (`BatteryGate`)
     pub on_battery: Option<bool>,
-    /// Andere Programme lasten die CPU dauerhaft (30 Sekunden lang) stärker aus als erlaubt
+    /// Andere Programme lasten die CPU dauerhaft stärker aus als erlaubt (`LoadGate`)
     pub high_load: bool,
     /// Sekunden, seit zuletzt ein Programm im Vollbild lief (0: läuft gerade). None: seit dem Start nicht gesehen.
     pub fullscreen_seconds: Option<u64>,
@@ -205,6 +265,48 @@ mod tests {
         let off = Settings { enabled: false, ..Default::default() };
         assert_eq!(decide(&off, &inputs()).1, "status.paused_user");
         assert_eq!(decide(&s, &Inputs { hardware_ok: false, ..inputs() }).1, "status.unsupported");
+    }
+
+    /// Speist `secs` Sekunden lang alle 5 Sekunden dieselbe Messung ein; Ergebnis der letzten.
+    fn load_for(g: &mut LoadGate, over: bool, secs: u64) -> bool {
+        (0..secs / 5).map(|_| g.update(over, 5)).last().unwrap()
+    }
+
+    #[test]
+    fn short_load_peaks_do_not_pause() {
+        let mut g = LoadGate::default();
+        // Gemessene Spitzen (rund 1 bis 2,5 Minuten) bleiben ohne Folgen, auch mehrere hintereinander
+        for _ in 0..3 {
+            assert!(!load_for(&mut g, true, 150));
+            assert!(!load_for(&mut g, false, 5));
+        }
+        assert!(!load_for(&mut g, true, 175));
+        assert!(g.update(true, 5), "nach 3 Minuten durchgehend");
+    }
+
+    #[test]
+    fn load_pause_ends_only_after_a_calm_minute() {
+        let mut g = LoadGate::default();
+        assert!(load_for(&mut g, true, 180));
+        assert!(load_for(&mut g, false, 55));
+        assert!(load_for(&mut g, true, 5), "neue Last: Ruhezeit beginnt von vorn");
+        assert!(load_for(&mut g, false, 55));
+        assert!(!g.update(false, 5));
+    }
+
+    #[test]
+    fn battery_has_a_grace_period() {
+        let mut g = BatteryGate::default();
+        assert_eq!(g.update(Some(true), 5), Some(true), "Start im Akkubetrieb: keine Frist");
+        assert_eq!(g.update(Some(false), 5), Some(false));
+        for _ in 0..23 {
+            assert_eq!(g.update(Some(true), 5), Some(false));
+        }
+        assert_eq!(g.update(Some(true), 5), Some(true), "nach 2 Minuten");
+        // Strom wieder da: sofort weiter, neue Frist
+        assert_eq!(g.update(Some(false), 5), Some(false));
+        assert_eq!(g.update(Some(true), 5), Some(false));
+        assert_eq!(g.update(None, 5), None, "Rechner ohne Akku");
     }
 
     #[test]

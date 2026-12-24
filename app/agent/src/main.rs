@@ -285,13 +285,18 @@ fn print_status(dir: &std::path::Path) {
             let what = if p["gpu"] == true { "Grafikkarte".to_string() } else { format!("{} Kerne", p["threads"].as_u64().unwrap_or(0)) };
             let state = match p["state"].as_str() {
                 Some("working") => "rechnet",
-                Some("waiting") => "wartet auf Arbeit vom Pool",
+                Some("waiting") => "in der Warteschlange bei qubic.li",
                 Some("waiting_long") => "seit über 30 Min. keine Arbeit vom Pool",
+                Some("no_gateway") => "kein Platz beim Verteiler von qubic.li (voll oder nicht erreichbar)",
                 Some("no_worker") => "kein Rechenprozess",
                 _ => "startet",
             };
             let rate = p["rate"].as_f64().map(|r| format!(", {r:.0} it/s")).unwrap_or_default();
-            println!("Rechnet für: {who} – {what}, {state}{rate}");
+            let since = p["waiting_seconds"].as_u64().filter(|s| *s >= 60).map(|s| format!(", ohne Arbeit seit {}", duration(s))).unwrap_or_default();
+            println!("Rechnet für: {who} – {what}, {state}{since}{rate}");
+        }
+        if let Some(run) = st["today"]["running_seconds"].as_u64().filter(|s| *s >= 60) {
+            println!("Heute:       {} gerechnet von {} Laufzeit", duration(st["today"]["working_seconds"].as_u64().unwrap_or(0)), duration(run));
         }
         if let Some(v) = st["miner_version"].as_str() {
             let target = st["miner_target"].as_str().filter(|t| *t != v);
@@ -317,10 +322,17 @@ fn print_status(dir: &std::path::Path) {
     println!("Fernsteuerung: {} (Port {}, {} PC(s) eingetragen)", if cfg.remote { "an" } else { "aus" }, cfg.port, cfg.owners.len());
 }
 
+/// Dauer als „3 Std 10 Min“ bzw. „12 Min“
+fn duration(seconds: u64) -> String {
+    let (h, m) = (seconds / 3600, seconds % 3600 / 60);
+    if h > 0 { format!("{h} Std {m} Min") } else { format!("{m} Min") }
+}
+
 fn reason_text(key: &str) -> &str {
     match key {
         "status.running" => "rechnet",
-        "status.waiting_pool" => "läuft, wartet auf Arbeit vom Pool (0 it/s)",
+        "status.waiting_pool" => "läuft, in der Warteschlange bei qubic.li (0 it/s)",
+        "status.no_gateway" => "läuft, kein Platz beim Verteiler von qubic.li (voll oder nicht erreichbar)",
         "status.waiting_pool_long" => "läuft, seit über 30 Min. keine Arbeit vom Pool: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens)",
         "status.split" => "Aufteilung geändert",
         "status.no_worker" => "läuft, aber kein Rechenprozess (siehe Log)",
