@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Erzeugt von tools/icons/build.py, nicht von Hand ändern -->
+  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="190.07" y1="143" x2="321.93" y2="369"><stop stop-color="#7E6FFF"/><stop offset="1" stop-color="#4EE0FC"/></linearGradient></defs>
+  <rect width="512" height="512" rx="114" fill="#0E131C"/>
+  <circle cx="304.66" cy="74.41" r="14" fill="#4A5D7A"/>
+  <circle cx="388.94" cy="123.06" r="32" fill="#3DDC97"/>
+  <circle cx="437.59" cy="207.34" r="14" fill="#4A5D7A"/>
+  <circle cx="437.59" cy="304.66" r="14" fill="#4A5D7A"/>
+  <circle cx="388.94" cy="388.94" r="14" fill="#4A5D7A"/>
+  <circle cx="304.66" cy="437.59" r="14" fill="#4A5D7A"/>
+  <circle cx="207.34" cy="437.59" r="32" fill="#3DDC97"/>
+  <circle cx="123.06" cy="388.94" r="14" fill="#4A5D7A"/>
+  <circle cx="74.41" cy="304.66" r="14" fill="#4A5D7A"/>
+  <circle cx="74.41" cy="207.34" r="32" fill="#3DDC97"/>
+  <circle cx="123.06" cy="123.06" r="14" fill="#4A5D7A"/>
+  <circle cx="207.34" cy="74.41" r="14" fill="#4A5D7A"/>
+  <rect x="190.07" y="143" width="56.67" height="169.51" fill="url(#g)"/>
+  <rect x="265.66" y="143" width="56.28" height="226" fill="url(#g)"/>
+</svg>

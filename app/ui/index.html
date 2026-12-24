@@ -9,7 +9,7 @@
 <body>
 <div id="app" class="layout" hidden>
   <nav class="side" aria-label="Menu">
-    <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="#3DDC97" stroke-width="2"/><circle cx="14" cy="14" r="4" fill="#3DDC97"/><circle cx="7" cy="9" r="2" fill="#3DDC97"/><circle cx="21" cy="10" r="2" fill="#3DDC97"/><circle cx="18" cy="21" r="2" fill="#3DDC97"/></svg><span>Qubic@home</span></div>
+    <div class="brand"><img src="logo.svg" width="36" height="36" alt=""><span>Qubic@home</span></div>
     <button class="nav active" data-view="start" data-i18n="nav.start"></button>
     <button id="nav-neural" class="nav" data-view="neural" data-i18n="nav.neural"></button>
     <button class="nav" data-view="map" data-i18n="nav.map"></button>
@@ -385,6 +385,7 @@
 <div id="onboarding" class="onboarding" hidden>
   <div class="ob-card">
     <div class="ob-step" data-step="1">
+      <img class="ob-logo" src="logo.svg" width="72" height="72" alt="">
       <h1 data-i18n="ob.welcome"></h1>
       <p data-i18n="ob.welcome_text"></p>
       <div class="between"><select id="ob-lang"><option value="de">Deutsch</option><option value="en">English</option></select><button class="btn" data-next="2" data-i18n="btn.next"></button></div>

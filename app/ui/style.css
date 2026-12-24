@@ -269,6 +269,7 @@ button.badge:focus-visible { outline: 2px solid var(--amber); outline-offset: 2p
 /* Einrichtung */
 .onboarding { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .ob-card { width: min(620px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 32px; }
+.ob-logo { display: block; margin-bottom: 16px; }
 .ob-step { display: flex; flex-direction: column; gap: 14px; }
 .ob-step details { display: flex; flex-direction: column; gap: var(--gap); margin-top: var(--gap); } /* aufklappbarer Zusatz, z. B. Token für qubic.li */
 

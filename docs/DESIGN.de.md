@@ -40,6 +40,15 @@ Für alle, die an der Oberfläche der Computer-App arbeiten (`app/ui`). Damit al
 | `--btn-h` | 36 px | Höhe aller Buttons |
 | `--viz-bg`, `--viz-grid`, `--viz-up`, `--viz-down`, `--viz-sol`, `--viz-brain`, `--viz-c1` … `--viz-c8` | #111, #444, gelb, lila, gold (Lösungswelle im Gehirn), rot (Neuronen und Geflecht im Gehirn, gedämpft gezeichnet), Farben je Rechner | nur Animationen: Neuronen (`neural.js`, Farben wie im Original „ann-visualizer“) und Gehirn (`brain.js`, gleiche Farben je Rechner) |
 
+## Logo
+
+Das Qubic-Zeichen im Verlauf von Violett nach Cyan, darum zwölf Punkte als Netzwerk; drei davon sind grün wie rechnende PCs. Die Kachel hat die Hintergrundfarbe `--bg`.
+
+- Einzige Quelle: `tools/icons/build.py`. Das Skript erzeugt `app/ui/logo.svg` (Seitenleiste, Einrichtung), alle Dateien in `app/src-tauri/icons/` (Fenster, Taskleiste, Installer) sowie `logo.svg`, `favicon.ico` und `apple-touch-icon.png` in `server/public/`. Diese nicht von Hand ändern, sondern das Skript anpassen und `python tools/icons/build.py` ausführen.
+- Bis 40 px gilt eine vereinfachte Fassung: größeres Zeichen, nur die drei grünen Punkte, Balken auf ganzen Pixeln. Das Symbol neben der Uhr nutzt immer diese Fassung (`icons/32x32.png`).
+- Die Form des Qubic-Zeichens bleibt unverändert, es wird nur skaliert.
+- Nach einer Änderung die Bilder in `docs/screenshots/` und `server/public/guide/` neu aufnehmen.
+
 ## Bausteine
 
 ### Panel mit Wert (`.card.tile`)

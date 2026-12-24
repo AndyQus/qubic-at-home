@@ -1,5 +1,7 @@
 [English](README.md) · **Deutsch**
 
+<img src="app/ui/logo.svg" width="96" height="96" alt="Logo">
+
 # Qubic@home
 
 Schenke die freie Rechenzeit deines Computers Aigarth, der offenen KI, die von den Qubic-Minern trainiert wird. So einfach wie damals SETI@home: installieren, auf *Mitmachen* klicken, fertig. Wahlweise für dich selbst oder für ein Projekt, das du unterstützen möchtest.
@@ -80,6 +82,7 @@ Jedes Dokument gibt es auf Englisch (Standard) und auf Deutsch (`.de.md`).
 | `companion/` | Platzhalter für die geplante Begleit-App |
 | `docs/` | Dokumentation und Bilder |
 | `tools/worldmap/` | Erzeugt die Weltkarte (`worldmap.js`) aus Natural-Earth-Daten; nur zum Aktualisieren der Karte nötig |
+| `tools/icons/` | Erzeugt das Logo und alle Symbole von App, Installer und Server-Webseite (`python tools/icons/build.py`, braucht Pillow); nur bei Änderungen am Logo nötig |
 | `tools/guide-media/` | Erzeugt Bilder und GIFs für den Tab *Anleitung* der Server-Webseite aus der App-Vorschau (`python tools/guide-media/capture.py`, braucht Playwright und ffmpeg); nach Änderungen an der Oberfläche neu ausführen |
 
 ## Plattformen

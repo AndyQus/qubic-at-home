@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qubic@home – Server</title>
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #0E131C; color: #E6EDF5; }
   main { max-width: 1280px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 40px); }
   h1 { font-size: 26px; margin: 0 0 4px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
   p { color: #9FB3C8; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
   .card { background: #161D29; border: 1px solid #243044; border-radius: 12px; padding: 14px 16px; }
@@ -114,7 +117,7 @@
 <body>
 <main>
   <div class="top">
-    <h1>Qubic@home</h1>
+    <h1 class="brand"><img src="/logo.svg" width="48" height="48" alt="">Qubic@home</h1>
     <div class="lang" role="group" aria-label="Sprache / Language">
       <button type="button" data-lang="de" aria-pressed="false">DE</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>

@@ -15,6 +15,9 @@ const STATIC = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/worldmap.js': ['worldmap.js', 'text/javascript; charset=utf-8'],
   '/guide.js': ['guide.js', 'text/javascript; charset=utf-8'],
+  '/logo.svg': ['logo.svg', 'image/svg+xml'],
+  '/favicon.ico': ['favicon.ico', 'image/x-icon'],
+  '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'],
 };
 // Bilder der Anleitung (Tab „Anleitung“): beim Start einmal eingelesen, nur public/guide/<de|en>/<name>.png|gif.
 const IMAGE_TYPES = { png: 'image/png', gif: 'image/gif' };

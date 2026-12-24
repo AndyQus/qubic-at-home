@@ -1,5 +1,7 @@
 **English** · [Deutsch](README.de.md)
 
+<img src="app/ui/logo.svg" width="96" height="96" alt="Logo">
+
 # Qubic@home
 
 Give your computer's spare time to Aigarth, the open AI that Qubic miners train. As easy as SETI@home once was: install, click *Join*, done. Mine for yourself or for a project you want to support.
@@ -80,6 +82,7 @@ Every document exists in English (default) and German (`.de.md`).
 | `companion/` | Placeholder for the planned companion app |
 | `docs/` | Documentation and screenshots |
 | `tools/worldmap/` | Generates the world map (`worldmap.js`) from Natural Earth data; only needed to update the map |
+| `tools/icons/` | Generates the logo and all icons of app, installer and server web page (`python tools/icons/build.py`, needs Pillow); only needed when the logo changes |
 | `tools/guide-media/` | Generates images and GIFs for the *Guide* tab of the server web page from the app preview (`python tools/guide-media/capture.py`, needs Playwright and ffmpeg); rerun after UI changes |
 
 ## Platforms

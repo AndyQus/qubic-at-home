@@ -890,7 +890,7 @@ pub fn run() {
             let toggle = MenuItem::with_id(app, "toggle", "Pause / Weiter", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Beenden / Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &toggle, &quit])?;
-            let mut tray = TrayIconBuilder::new().menu(&menu).tooltip("Qubic@home").on_menu_event(|app, e| match e.id.as_ref() {
+            let tray = TrayIconBuilder::new().menu(&menu).tooltip("Qubic@home").on_menu_event(|app, e| match e.id.as_ref() {
                 "open" => show_main(app),
                 "toggle" => {
                     let core = &app.state::<AppState>().core;
@@ -916,10 +916,8 @@ pub fn run() {
             if let (Some(win), Some(icon)) = (app.get_webview_window("main"), app.default_window_icon()) {
                 let _ = win.set_icon(icon.clone());
             }
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
-            }
-            tray.build(app)?;
+            // Vereinfachtes Logo: Neben der Uhr ist das Symbol nur 16 bis 32 px groß
+            tray.icon(tauri::include_image!("icons/32x32.png")).build(app)?;
 
             // Das Fenster ist anfangs unsichtbar (tauri.conf.json), damit es nicht sichtbar springt
             if let Some(w) = app.get_webview_window("main") {

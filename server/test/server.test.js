@@ -346,6 +346,12 @@ test('Statische Dateien: Startseite und Weltkarte, sonst nichts aus dem Ordner',
   assert.match(js, /window\.drawWorldMap = /);
   assert.equal((await fetch(base + '/../src/app.js')).status, 404);
   assert.equal((await fetch(base + '/README.md')).status, 404);
+  // Logo auf der Seite und im Browser-Tab
+  for (const [path, type] of [['/logo.svg', 'image/svg+xml'], ['/favicon.ico', 'image/x-icon'], ['/apple-touch-icon.png', 'image/png']]) {
+    const icon = await fetch(base + path);
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get('content-type'), type);
+  }
   // Anleitung: Skript und Bilder je Sprache, sonst nichts aus dem Ordner
   const guide = await fetch(base + '/guide.js');
   assert.equal(guide.status, 200);

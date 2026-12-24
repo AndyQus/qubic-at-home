@@ -40,6 +40,15 @@ For everyone working on the desktop app UI (`app/ui`). To keep all pages looking
 | `--btn-h` | 36 px | Height of all buttons |
 | `--viz-bg`, `--viz-grid`, `--viz-up`, `--viz-down`, `--viz-sol`, `--viz-brain`, `--viz-c1` … `--viz-c8` | #111, #444, yellow, purple, gold (solution wave in brain), red (neurons and mesh in brain, drawn dampened), colours per computer | Animations only: neurons (`neural.js`, colours as in the original "ann-visualizer") and brain (`brain.js`, same colours per computer) |
 
+## Logo
+
+The Qubic mark in a violet-to-cyan gradient, surrounded by twelve dots as a network; three of them are green like computing PCs. The tile uses the background color `--bg`.
+
+- Only source: `tools/icons/build.py`. It generates `app/ui/logo.svg` (sidebar, setup), all files in `app/src-tauri/icons/` (window, taskbar, installer) and `logo.svg`, `favicon.ico` and `apple-touch-icon.png` in `server/public/`. Do not edit these by hand; change the script and run `python tools/icons/build.py`.
+- Up to 40 px a simplified version applies: larger mark, only the three green dots, bars aligned to whole pixels. The icon next to the clock always uses it (`icons/32x32.png`).
+- The shape of the Qubic mark stays unchanged, it is only scaled.
+- After a change, retake the pictures in `docs/screenshots/` and `server/public/guide/`.
+
 ## Building blocks
 
 ### Tile panel (`.card.tile`)
