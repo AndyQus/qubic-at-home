@@ -20,6 +20,7 @@ Drei Rust-Pakete: ein gemeinsamer Programmkern, die App mit Fenster und der Dien
 | `core/src/controller.rs` | Regeln: Wann wird mit wie vielen Kernen gerechnet? |
 | `core/src/miner.rs` | qli-Client laden (nur mit gültiger Signatur und SHA-256), starten, stoppen |
 | `core/src/monitor.rs` | Leerlauf, Akku, Last anderer Programme |
+| `core/src/power.rs` | Stromverbrauch von Prozessor und Nvidia-Grafikkarte in Watt |
 | `core/src/api.rs` | Qubic@home-Server und Qubic-RPC, signierte Anfragen |
 | `core/src/remote.rs` | Fernsteuerung: Signatur, Wiederholungsschutz, Client mit festem Zertifikat |
 | `core/src/pairing.rs` | Kopplung per Code (PC im eigenen Netzwerk): Code, Beweis, Fehlversuche |

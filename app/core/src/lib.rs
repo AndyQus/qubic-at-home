@@ -11,6 +11,7 @@ pub mod miner;
 pub mod monitor;
 pub mod pairing;
 pub mod payouts;
+pub mod power;
 pub mod qli_token;
 pub mod remote;
 pub mod settings;

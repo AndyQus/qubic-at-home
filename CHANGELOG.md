@@ -4,7 +4,7 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
-## [Unreleased]
+## [0.0.1] – 2026-12-27
 
 First public version **0.0.1**.
 
@@ -18,6 +18,7 @@ First public version **0.0.1**.
 - **qubic.li earnings calculator.** Under *Settings › Info*, **Calculator at qubic.li** opens platform.qubic.li/earnings, which shows roughly what a performance in it/s earns. The guide on the server web page explains in the *Recipients* section how to use it to judge whether to compute for yourself or for a project.
 - **Notice when waiting long for the pool.** If no work arrives from qubic.li for more than 30 minutes (also across miner restarts), the home page and log show a notice to check the qubic.li account settings (e.g. the token's mode).
 - **Fewer restarts, more honest display.** After every restart the miner has to queue at qubic.li again. It therefore pauses at high load only after 3 minutes (resuming after 1 calm minute), on battery only after 2 minutes, and several changes to the number of cores cause only one restart. The home page shows how long the miner has been in the queue, whether it gets no slot at the qubic.li gateway, and how long it has really computed today. Waiting no longer counts as computing time (*Your solutions per hour*).
+- **Power draw in watts.** The *Cores* panel on the home page shows how much power the processor and, while it is computing, an Nvidia graphics card are drawing. Without a reading from the PC the line is missing.
 - **New qli client versions automatically.** The server passes a new version from the official qli releases on GitHub straight to the apps (with GitHub's checksums, no manual release, switch `MINER_AUTO`); on Wednesdays around the epoch change (11:50–13:00 UTC) apps and server check every 2 minutes. The home page shows **New qli client …** next to the notice for a new app version.
 - Interface and documentation in English and German.
 - Beta version: a **Beta** badge next to the version number; *Settings › Info* and the server web page show a disclaimer with all data sources.

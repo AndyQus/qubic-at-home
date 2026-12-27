@@ -20,6 +20,7 @@ Three Rust packages: a shared core library, the windowed app, and the agent for 
 | `core/src/controller.rs` | Rules: when to mine and with how many cores? |
 | `core/src/miner.rs` | Download qli client (only with valid signature and SHA-256), start, stop |
 | `core/src/monitor.rs` | Idle detection, battery, load from other programs |
+| `core/src/power.rs` | Power draw of processor and Nvidia graphics card in watts |
 | `core/src/api.rs` | Qubic@home server and Qubic RPC, signed requests |
 | `core/src/remote.rs` | Remote control: signature, replay protection, client with pinned certificate |
 | `core/src/pairing.rs` | Pairing by code (PC on the same network): code, proof, failed-attempt counter |

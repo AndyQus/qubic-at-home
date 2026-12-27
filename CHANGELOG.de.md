@@ -4,7 +4,7 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
-## [Unreleased]
+## [0.0.1] – 2026-12-27
 
 Erste öffentliche Version **0.0.1**.
 
@@ -18,6 +18,7 @@ Erste öffentliche Version **0.0.1**.
 - **Ertragsrechner von qubic.li.** Unter *Einstellungen › Info* öffnet **Rechner bei qubic.li** die Seite platform.qubic.li/earnings, die zeigt, was eine Leistung in it/s ungefähr einbringt. Die Anleitung auf der Server-Webseite erklärt im Abschnitt *Für wen*, wie man damit abschätzt, ob man für sich oder für ein Projekt rechnet.
 - **Hinweis bei langem Warten auf den Pool.** Kommt über 30 Minuten keine Arbeit von qubic.li (auch über Neustarts des Miners hinweg), zeigen Startseite und Protokoll einen Hinweis, die Einstellungen im qubic.li-Konto zu prüfen (z. B. den Modus des Tokens).
 - **Weniger Neustarts, ehrlichere Anzeige.** Nach jedem Neustart muss sich der Miner bei qubic.li neu anstellen. Deshalb hält er bei hoher Last erst nach 3 Minuten an (weiter nach 1 Minute Ruhe), im Akkubetrieb erst nach 2 Minuten, und mehrere Änderungen der Kernzahl führen nur zu einem Neustart. Die Startseite zeigt, seit wann der Miner in der Warteschlange steht, ob er beim Verteiler von qubic.li keinen Platz bekommt und wie lange heute wirklich gerechnet wurde. Warten zählt nicht mehr als Rechenzeit (*Deine Lösungen pro Stunde*).
+- **Stromverbrauch in Watt.** Das Panel *Kerne* auf der Startseite zeigt, wie viel Strom der Prozessor und, solange sie mitrechnet, eine Nvidia-Grafikkarte gerade ziehen. Meldet der PC keine Werte, fehlt die Zeile.
 - **Neue qli-Client-Versionen automatisch.** Der Server gibt eine neue Version aus den offiziellen qli-Releases bei GitHub direkt an die Apps weiter (mit den Prüfsummen von GitHub, ohne Freigabe von Hand, Schalter `MINER_AUTO`); mittwochs um den Epochenwechsel (11:50–13:00 UTC) prüfen Apps und Server alle 2 Minuten. Die Startseite zeigt **Neuer qli-Client …** neben dem Hinweis auf eine neue App-Version.
 - Oberfläche und Dokumentation auf Deutsch und Englisch.
 - Beta-Version: Abzeichen **Beta** neben der Versionsnummer; *Einstellungen › Info* und die Server-Webseite zeigen einen Haftungsausschluss mit allen Datenquellen.

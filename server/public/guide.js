@@ -152,6 +152,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <p>Die Startseite zeigt, was dein PC gerade tut:</p><ul class="g-list">
           <li><b>Rechnet gerade</b> und die Zahl der Kerne. Mit <b>CPU pausieren</b> hältst du kurz an.</li>
           <li><b>Leistung</b> in it/s. Steht sie zeitweise bei 0, ist das normal: Der Pool verteilt die Arbeit in Schüben.</li>
+          <li><b>Kerne</b> mit dem Stromverbrauch von Prozessor und Nvidia-Grafikkarte in <b>Watt</b>, falls dein PC ihn meldet. An der Steckdose ist es mehr.</li>
           <li><b>Deine Lösungen</b> in dieser Epoche. Eine Epoche dauert eine Woche und beginnt mittwochs um 12:00 Uhr UTC neu.</li>
           <li><b>Kurs</b> von QUBIC in Dollar und Euro.</li></ul>
         <p>Schließt du das Fenster, rechnet Qubic@home weiter. Du findest es als Symbol neben der Uhr. Ein Rechtsklick darauf zeigt <b>Öffnen</b>, <b>Pause / Weiter</b> und <b>Beenden</b>.</p>`,
@@ -279,6 +280,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <p>The home page shows what your PC is doing:</p><ul class="g-list">
           <li><b>Computing</b> and the number of cores. <b>Pause CPU</b> stops it for a while.</li>
           <li><b>Performance</b> in it/s. If it is at 0 from time to time, that is normal: the pool hands out work in bursts.</li>
+          <li><b>Cores</b> with the power draw of the processor and an Nvidia graphics card in <b>watts</b>, if your PC reports it. The wall socket shows more.</li>
           <li><b>Your solutions</b> in this epoch. An epoch lasts one week and restarts every Wednesday at 12:00 UTC.</li>
           <li><b>Price</b> of QUBIC in dollars and euros.</li></ul>
         <p>If you close the window, Qubic@home keeps computing. You find it as an icon next to the clock. Right-click it for <b>Open</b>, <b>Pause / Resume</b> and <b>Quit</b>.</p>`,

@@ -156,6 +156,12 @@ function todayText(day) {
   return t('start.today').replace('{work}', time(day.working_seconds)).replace('{run}', time(day.running_seconds));
 }
 
+// „CPU 65 W · GPU 180 W“; ein Teil ohne Messwert fehlt, ohne jeden Messwert leer
+function powerText(st) {
+  const part = (name, w) => (w > 0 ? [`${name} ${fmtNum(Math.max(1, Math.round(w)))} W`] : []);
+  return [...part('CPU', st.cpu_watts), ...part('GPU', st.gpu_watts)].join(' · ');
+}
+
 function renderStatus(st) {
   if (!st) return;
   const on = st.running;
@@ -165,6 +171,7 @@ function renderStatus(st) {
   $('status-text').textContent = s.enabled ? reasonText(st) : t('status.paused_user');
   $('status-detail').textContent = s.enabled ? statusParts(st, s).join(' · ') : '';
   $('v-cores').textContent = st.threads ? st.threads : '0';
+  $('v-power').textContent = powerText(st);
   $('v-today').textContent = todayText(st.today);
   $('v-rate').textContent = st.rate != null ? `${fmtNum(Math.round(st.rate))} it/s` : '–';
   // Rechnet die Grafikkarte, steht unter der Gesamtleistung, was von wem kommt

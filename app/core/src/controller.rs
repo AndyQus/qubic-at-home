@@ -64,6 +64,10 @@ pub struct Status {
     pub waiting_seconds: Option<u64>,
     /// Heute: Laufzeit des Miners und davon wirklich gerechnete Zeit
     pub today: crate::tally::DayTally,
+    /// Verbrauch des Prozessors in Watt, mit allen Programmen (`power.rs`); None ohne Messwert
+    pub cpu_watts: Option<f64>,
+    /// Verbrauch der Nvidia-Karten in Watt; None ohne Messwert und solange die Grafikkarte nicht mitrechnet
+    pub gpu_watts: Option<f64>,
 }
 
 /// So lange müssen andere Programme durchgehend viel rechnen, bis der Miner anhält …

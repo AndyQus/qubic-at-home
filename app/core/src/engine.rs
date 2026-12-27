@@ -8,6 +8,7 @@ use crate::keys::DeviceKey;
 use crate::miner::{Kind, Miner};
 use crate::monitor;
 use crate::payouts::{Ledger, Payout};
+use crate::power::PowerMeter;
 use crate::settings::{self, looks_like_seed, Mode, Settings};
 use crate::split;
 use crate::tally::DayTally;
@@ -776,6 +777,8 @@ fn link(workers: &[(u32, String)]) -> Option<bool> {
 /// und halten unabhängig voneinander an.
 pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status) + Send + 'static) {
     let mut load = monitor::LoadMeter::new();
+    let mut power = PowerMeter::new();
+    let has_nvidia = core.hardware.gpus.iter().any(|g| g.vendor == "nvidia");
     let mut load_gate = LoadGate::default();
     let mut battery_gate = BatteryGate::default();
     let mut settle = Settle::default();
@@ -1072,6 +1075,8 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             on_battery: battery,
             other_load: other,
             parts: parts_status,
+            cpu_watts: power.cpu_watts(),
+            gpu_watts: power.gpu_watts(gpu_run && has_nvidia),
         };
         drop(gpu);
         drop(cpus);

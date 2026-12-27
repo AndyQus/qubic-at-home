@@ -85,6 +85,8 @@
       miner_target: '3.14.1.0', miner_mandatory: false, miner_updated: { from: '3.14.0.0', to: '3.14.1.0', at: Math.floor(started / 1000) },
       // Heute 4 Std gelaufen, davon 3 Std 10 Min gerechnet
       today: { date: new Date().toLocaleDateString('sv-SE'), running_seconds: 14_400 + Math.floor((Date.now() - started) / 1000), working_seconds: 11_400 + Math.floor((Date.now() - started) / 1000) },
+      // Beispielwerte: im Leerlauf 18 W, je rechnendem Kern gut 6 W; Grafikkarte etwa 150 W
+      cpu_watts: 18 + threads * 6 + Math.random() * 4, gpu_watts: gpuOn ? 148 + Math.random() * 10 : null,
       waiting_seconds: null,
       idle_seconds: 600, on_battery: false, other_load: 5,
       target: primary(s),
