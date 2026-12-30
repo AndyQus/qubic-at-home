@@ -159,3 +159,7 @@ The files are then in `app/src-tauri/target/release/bundle/`. Prerequisites: see
 ## Project
 
 Initiated by andyqus (community developer, qubic.tools). The server will run as a Docker instance at qubic-at-home.qubic.tools (image `andyqus/qubic-at-home`). Price data from [report.qubic.tools](https://report.qubic.tools/dashboard/price.html). The *Neurons* animation follows the look and idea of [ann-visualizer](https://github.com/computor-tools/ann-visualizer) by Christos Dukakis.
+
+## License
+
+Qubic@home is licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`): you may use, change and pass on the code; anyone who passes on modified versions must publish their source code under the same license. The qli client is not part of this project. The app downloads it from qubic.li, and its own terms apply.

@@ -4,7 +4,7 @@ version = "0.0.2"
 description = "Qubic@home – rechne mit an einer offenen KI"
 authors = ["andyqus"]
 edition = "2021"
-license = "UNLICENSED"
+license = "GPL-3.0-only"
 
 [lib]
 name = "qubic_at_home_lib"

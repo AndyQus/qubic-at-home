@@ -4,7 +4,7 @@ version = "0.0.2"
 description = "Qubic@home – Dienst für Linux-Server ohne Bildschirm, fernsteuerbar aus der App"
 authors = ["andyqus"]
 edition = "2021"
-license = "UNLICENSED"
+license = "GPL-3.0-only"
 
 [[bin]]
 name = "qubic-at-home-agent"

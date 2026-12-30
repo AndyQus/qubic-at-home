@@ -4,6 +4,10 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
+## [Unreleased]
+
+- **License:** the source code is now under the GNU General Public License v3.0 (`LICENSE`).
+
 ## [0.0.2] – 2026-12-30
 
 - **Support the Qubic core developer team.** The team's public Qubic ID is now in the signed project list, so the project (short code `CORE`) can be chosen as a recipient in the app. The app loads the list from the server, no app update needed.
