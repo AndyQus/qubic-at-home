@@ -41,6 +41,12 @@ Under *Settings › Recipients* you share out the released cores. Each recipient
 - **For a project:** to the address of a project from the signed project list.
 - **Support the developer:** from 6 released cores, 1 core computes for the developer of Qubic@home by default. Setup shows this as a pre-ticked checkbox, and you can change it at any time: more cores, or 0. The app shows what percentage this currently is. Below 6 cores it is off by default.
 
+## Supported pools
+
+Version 1 only works with the **qubic.li** pool. A Qubic address is enough there, no account is needed, and projects can be supported directly. Starting with one pool keeps the first version simple; it is not meant to favour a pool. More pools are planned, each through its own adapter. Candidates and requirements: [docs/TECHNICAL.md](docs/TECHNICAL.md#multiple-pools).
+
+Qubic@home is an independent community project, free and open source, and not an official product of Qubic or a pool.
+
 ## Why the miner sometimes has no work
 
 The miner only computes when the qubic.li pool sends it tasks. In between it waits and shows 0 it/s. This is normal and not a fault of the app or your PC.

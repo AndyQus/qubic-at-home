@@ -135,11 +135,14 @@ Die App ist eine schöne Oberfläche über den offiziellen Minern der Pools. Jed
 | qubic.li | `qli-Client` | Nur Qubic-Adresse, ohne Anmeldung möglich | Ja, Projektadresse als Auszahlungsadresse |
 | apool | `apoolminer` (GitHub apool-io) | E-Mail-Registrierung und Unterkonto nötig | Nein, Auszahlung erst auf das apool-Konto |
 | Qubic-Solutions | `rqiner` | Qubic-ID und Label | Zu prüfen |
+| Jetski | `qubjetski` (GitHub jtskxx) | Wallet-Adresse und eindeutiger Worker-Name; die Anleitung nennt keine Registrierung | Zu prüfen |
+| Singularity | Noch nicht bekannt, der Pool öffnet laut seiner Webseite Mitte Januar | Modus ohne Konto angekündigt | Zu prüfen |
 
 Regeln:
 
 - **Version 1: nur qubic.li.** Ohne Anmeldung, und Projekte lassen sich direkt unterstützen. Das passt zu „Einfachheit zuerst“.
 - **Version 2: apool als Expertenoption** für Leute, die dort schon ein Konto haben: Unterkonto eintragen, fertig.
+- **Kandidaten: Jetski und Singularity** (Stand 30. Dezember 2026), weil beide ohne Konto zu „Einfachheit zuerst“ passen. Reihenfolge und Version sind offen. Bei Jetski zu klären: Die Lizenz des Miners ist proprietär und verbietet die Weitergabe, die App müsste ihn also direkt beim Pool laden; Prüfsummen oder Signaturen und eine Statistik-Schnittstelle sind nicht dokumentiert.
 - Weitere Pools nur, wenn sie eine Statistik-Schnittstelle haben und dem Einbinden zustimmen. Jeder Pool bedeutet eigene Updates und eigene Tests.
 - Rangliste über Pools hinweg nur mit einer vergleichbaren Größe (z. B. bestätigte Lösungen pro Epoche), nie mit pool-eigenen Punkten.
 - Manche Pool-Programme minen im Leerlauf zusätzlich andere Coins (z. B. XMR, Quai, Aleo). Die App schaltet das aus oder zeigt es deutlich an.

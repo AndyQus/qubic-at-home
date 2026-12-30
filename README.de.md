@@ -41,6 +41,12 @@ Unter *Einstellungen › Für wen* verteilst du die freigegebenen Kerne. Jeder E
 - **Für ein Projekt:** an die Adresse eines Projekts aus der signierten Projektliste.
 - **Entwickler unterstützen:** Ab 6 freigegebenen Kernen rechnet ab Werk 1 Kern für den Entwickler von Qubic@home. Das steht bei der Einrichtung als vorausgewählter Haken da und lässt sich jederzeit ändern: mehr Kerne, oder 0. Die App zeigt, wie viel Prozent das gerade ausmacht. Unter 6 Kernen ist er ab Werk aus.
 
+## Unterstützte Pools
+
+Version 1 arbeitet nur mit dem Pool **qubic.li**. Dort reicht eine Qubic-Adresse, ein Konto ist nicht nötig, und Projekte lassen sich direkt unterstützen. Der Start mit einem Pool hält die erste Version einfach; er soll keinen Pool bevorzugen. Weitere Pools sind geplant, jeder über einen eigenen Adapter. Kandidaten und Voraussetzungen: [docs/TECHNICAL.de.md](docs/TECHNICAL.de.md#mehrere-pools).
+
+Qubic@home ist ein unabhängiges Community-Projekt, kostenlos und quelloffen, und kein offizielles Produkt von Qubic oder einem Pool.
+
 ## Warum der Miner manchmal keine Arbeit hat
 
 Der Miner rechnet nur, wenn der Pool qubic.li ihm Aufgaben schickt. Dazwischen wartet er und zeigt 0 it/s. Das ist normal und kein Fehler der App oder deines PCs.
