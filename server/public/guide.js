@@ -106,7 +106,7 @@
             ${smartscreen(t)}
             <p class="g-note">Öffne nur Dateien, die du über diese Seite heruntergeladen hast.</p></li>
           <li><h3>Installieren</h3>
-            <p>Das Installationsprogramm öffnet sich. Klicke auf <b>Weiter</b>, bis <b>Installieren</b> erscheint, und dann darauf. Zum Schluss <b>Fertig stellen</b>.</p>
+            <p>Das Installationsprogramm öffnet sich. Klicke auf <b>Weiter</b> und beim Zielverzeichnis noch einmal auf <b>Weiter</b>: Damit beginnt die Installation. Ist sie vollständig, wieder <b>Weiter</b> und zum Schluss <b>Fertigstellen</b>. Lass dabei den Haken bei <i>Qubic@home ausführen</i> gesetzt.</p>
             <p>Du brauchst keine Administratorrechte: Qubic@home wird nur für dein Benutzerkonto installiert.</p></li>
           <li><h3>Fertig</h3>
             <p>Qubic@home startet und führt dich durch die Einrichtung (siehe <a href="#" data-goto="g-setup">Erster Start</a>). Später findest du es im <b>Startmenü</b> und als kleines Symbol <b>neben der Uhr</b> unten rechts (eventuell hinter dem Pfeil <b>^</b>).</p></li>
@@ -188,7 +188,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         img(L, '8-servers.png', 'Meine Rechner')))
       + S('faq', `
         <details class="g-faq"><summary>Merke ich das beim Arbeiten oder Spielen?</summary><p>Ab Werk rechnet Qubic@home mit der Hälfte der Kerne, du hast also noch Luft. Willst du gar nichts merken, wähle <i>Nur, wenn ich den PC nicht benutze</i>. Die Grafikkarte ruht ab Werk, solange ein Programm im Vollbild läuft.</p></details>
-        <details class="g-faq"><summary>Muss ich etwas aktualisieren?</summary><p>Den Miner nicht: Qubic@home holt neue, geprüfte Versionen selbst. Gibt es eine neue Version der App, steht links <b>Neue Version … ↗</b>. Klick darauf, lade die Datei herunter und installiere sie einfach über die alte. Deine Einstellungen bleiben erhalten.</p></details>
+        <details class="g-faq"><summary>Muss ich etwas aktualisieren?</summary><p>Den Miner nicht: Qubic@home holt neue, geprüfte Versionen selbst. Gibt es eine neue Version der App, steht links <b>Neue Version … ↗</b>. Klick darauf, lade die Datei herunter und installiere sie einfach über die alte. Deine Einstellungen bleiben erhalten.</p><p>Windows meldet dabei <i>Bereits installiert</i>. Übernimm die Vorauswahl mit <b>Weiter</b>, klicke auf <b>Deinstallieren</b> und dann auf <b>Beenden</b>; danach geht die Installation weiter. Den Haken bei <i>Lösche die Anwendungsdaten</i> lässt du leer.</p></details>
         <details class="g-faq"><summary>Brauche ich ein Konto bei qubic.li?</summary><p>Nein. Der Miner rechnet im Pool von qubic.li, und qubic.li zahlt direkt an deine Qubic-Adresse aus. Ein Konto ist freiwillig.</p></details>
         <details class="g-faq"><summary>Wo bekomme ich eine Qubic-Adresse?</summary><p>Mit einer Qubic-Wallet. Die Wallet zeigt dir deine öffentliche ID (60 Großbuchstaben). Nur diese ID trägst du in Qubic@home ein, niemals den Seed.</p></details>
         <details class="g-faq"><summary>Mein Computer wird nicht unterstützt</summary><p>Der Prozessor muss AVX2 beherrschen. Du kannst die Einrichtung trotzdem abschließen und von diesem PC aus andere Rechner oder Server steuern.</p></details>
@@ -198,7 +198,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <div class="g-cols">
           <div class="card"><h3>Windows</h3><p>Rechtsklick auf das Symbol neben der Uhr › <b>Beenden</b>. Dann <i>Einstellungen › Apps › Installierte Apps</i>, bei <b>Qubic@home</b> auf <b>…</b> und <b>Deinstallieren</b>.</p>
             <p class="muted small">Deine Einstellungen bleiben für eine spätere Neuinstallation erhalten. Willst du auch sie löschen, entferne den Ordner <code>%LOCALAPPDATA%\\Qubic@home</code>.</p></div>
-          <div class="card"><h3>Linux</h3><p><b>.deb:</b> Im Terminal zeigt <code>dpkg -l | grep -i qubic</code> den Paketnamen, dann <code>sudo apt remove &lt;Paketname&gt;</code>.</p>
+          <div class="card"><h3>Linux</h3><p><b>.deb:</b> Programm beenden, dann im Terminal <code>sudo apt remove qubic-home</code>.</p>
             <p><b>.AppImage:</b> Programm beenden und die Datei löschen.</p></div>
         </div>`);
 
@@ -234,7 +234,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
             ${smartscreen(t)}
             <p class="g-note">Only open files you downloaded from this page.</p></li>
           <li><h3>Install</h3>
-            <p>The installer opens. Click <b>Next</b> until <b>Install</b> appears, then click it. Finally click <b>Finish</b>.</p>
+            <p>The installer opens. Click <b>Next</b>, and at the destination folder <b>Next</b> again: this starts the installation. When it is complete, click <b>Next</b> once more and finally <b>Finish</b>. Leave <i>Run Qubic@home</i> ticked.</p>
             <p>You don't need administrator rights: Qubic@home is installed for your user account only.</p></li>
           <li><h3>Done</h3>
             <p>Qubic@home starts and guides you through the setup (see <a href="#" data-goto="g-setup">First start</a>). Later you find it in the <b>start menu</b> and as a small icon <b>next to the clock</b> at the bottom right (possibly behind the arrow <b>^</b>).</p></li>
@@ -316,7 +316,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         img(L, '8-servers.png', 'My computers')))
       + S('faq', `
         <details class="g-faq"><summary>Will I notice it while working or gaming?</summary><p>By default Qubic@home uses half of the cores, so you still have headroom. If you don't want to notice anything, choose <i>Only when I am not using the PC</i>. By default the graphics card rests while a program runs full screen.</p></details>
-        <details class="g-faq"><summary>Do I have to update anything?</summary><p>Not the miner: Qubic@home fetches new, verified versions itself. When there is a new app version, <b>New version … ↗</b> appears on the left. Click it, download the file and simply install it over the old one. Your settings are kept.</p></details>
+        <details class="g-faq"><summary>Do I have to update anything?</summary><p>Not the miner: Qubic@home fetches new, verified versions itself. When there is a new app version, <b>New version … ↗</b> appears on the left. Click it, download the file and simply install it over the old one. Your settings are kept.</p><p>On Windows the installer says <i>Already Installed</i>. Accept the preselected option with <b>Next</b>, click <b>Uninstall</b> and then <b>Close</b>; the installation then continues. Leave <i>Delete the application data</i> unticked.</p></details>
         <details class="g-faq"><summary>Do I need a qubic.li account?</summary><p>No. The miner computes in the qubic.li pool, and qubic.li pays directly to your Qubic address. An account is optional.</p></details>
         <details class="g-faq"><summary>Where do I get a Qubic address?</summary><p>With a Qubic wallet. The wallet shows your public ID (60 capital letters). Only enter this ID in Qubic@home, never the seed.</p></details>
         <details class="g-faq"><summary>My computer is not supported</summary><p>The processor must support AVX2. You can still finish the setup and control other computers or servers from this PC.</p></details>
@@ -326,7 +326,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <div class="g-cols">
           <div class="card"><h3>Windows</h3><p>Right-click the icon next to the clock › <b>Quit</b>. Then <i>Settings › Apps › Installed apps</i>, click <b>…</b> next to <b>Qubic@home</b> and <b>Uninstall</b>.</p>
             <p class="muted small">Your settings are kept for a later reinstall. To delete them too, remove the folder <code>%LOCALAPPDATA%\\Qubic@home</code>.</p></div>
-          <div class="card"><h3>Linux</h3><p><b>.deb:</b> in a terminal, <code>dpkg -l | grep -i qubic</code> shows the package name, then <code>sudo apt remove &lt;package name&gt;</code>.</p>
+          <div class="card"><h3>Linux</h3><p><b>.deb:</b> quit the program, then in a terminal <code>sudo apt remove qubic-home</code>.</p>
             <p><b>.AppImage:</b> quit the program and delete the file.</p></div>
         </div>`);
   }
