@@ -54,12 +54,16 @@ export function registerDevice(db, body, projects) {
 
 // Aktuelle Leistung eines Geräts in it/s, von der App selbst gemeldet und deshalb nicht überprüfbar.
 // Sie dient nur der Anzeige (Summen) und zählt nie für die Rangliste. Die Obergrenze hält Unsinn aus der Summe.
+// `computing`: Ein Miner rechnet, auch wenn der qli-Client noch keinen Messwert hat (bei den Kernen bis zu 25 Minuten nach
+// dem Start). Apps bis 0.0.5 senden es nicht, dann gilt eine Leistung über 0 als „rechnet“.
 export const MAX_RATE = 1_000_000;
 export function reportRate(db, deviceId, body) {
   const its = body?.its;
   if (typeof its !== 'number' || !Number.isFinite(its) || its < 0 || its > MAX_RATE) throw new HttpError(400, 'Ungültige Leistung');
+  const computing = body.computing ?? its > 0;
+  if (typeof computing !== 'boolean') throw new HttpError(400, 'Ungültige Leistung');
   const t = now();
-  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ?, busy_at = CASE WHEN ? THEN ? ELSE busy_at END WHERE device_id = ?').run(its, t, its > 0 ? 1 : 0, t, deviceId);
+  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ?, busy_at = CASE WHEN ? THEN ? ELSE busy_at END WHERE device_id = ?').run(its, t, computing ? 1 : 0, t, deviceId);
   return { ok: true };
 }
 

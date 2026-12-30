@@ -374,8 +374,8 @@ const WORK_STATE_TICKS: u8 = 3;
 const CPU_REST_TICKS: u8 = 12;
 
 /// So viele Messungen (je 5 Sekunden, zusammen 30 Minuten) ohne Arbeit vom Pool, bis die App einen Hinweis gibt.
-/// Kurze Pausen sind bei qubic.li normal; so lange nicht. Dann liegt es meist an den Einstellungen im qubic.li-Konto
-/// (z. B. am Modus des Tokens), nicht am Rechner.
+/// Kurze Pausen sind bei qubic.li normal. Auch lange liegen nach bisheriger Erfahrung am Pool und nicht am Rechner oder
+/// am Token; der Hinweis rät deshalb nur zum Weiterlaufen.
 const IDLE_WARN_TICKS: u32 = 360;
 
 /// Dauer eines Takts der Steuerung in Sekunden (eine Messung)
@@ -476,8 +476,8 @@ impl WorkWatch {
                 if self.idle_ticks == IDLE_WARN_TICKS {
                     lines.push(tr(
                         en,
-                        "Seit 30 Minuten keine Arbeit vom Pool. Das ist nicht mehr normal: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens) oder probeweise ohne Token rechnen".into(),
-                        "No work from the pool for 30 minutes. That is no longer normal: check the settings in your qubic.li account (e.g. the token's mode) or try mining without a token".into(),
+                        "Seit 30 Minuten keine Arbeit vom Pool. Das liegt meist an qubic.li, nicht an diesem Rechner. Einfach laufen lassen: Sobald Arbeit kommt, rechnet der Miner von selbst weiter".into(),
+                        "No work from the pool for 30 minutes. This is usually due to qubic.li, not this computer. Just leave it running: the miner resumes by itself as soon as work arrives".into(),
                     ));
                 }
             }
@@ -1106,10 +1106,12 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
     }
 }
 
-/// Leistung für den Server: Kerne und Grafikkarte zusammen in it/s, 0 solange nichts rechnet.
+/// Meldung für den Server: Leistung von Kernen und Grafikkarte zusammen in it/s (0, solange nichts rechnet oder noch
+/// kein Messwert da ist) und ob ein Miner rechnet. So zählt der PC auf der Webseite schon vor dem ersten Messwert mit.
 fn rate_report(st: &Status) -> Value {
     let its = if st.running { st.rate.filter(|r| r.is_finite() && *r >= 0.0).unwrap_or(0.0) } else { 0.0 };
-    json!({ "its": (its * 10.0).round() / 10.0 })
+    let computing = st.running && st.parts.iter().any(|p| p.state.as_deref() == Some("working"));
+    json!({ "its": (its * 10.0).round() / 10.0, "computing": computing })
 }
 
 /// Leistungs-Takt: meldet dem Qubic@home-Server jede Minute die aktuelle Leistung dieses Geräts, für die Gesamtleistung
@@ -1413,6 +1415,15 @@ mod tests {
         assert_eq!(rate_report(&st(true, None))["its"], 0.0);
         assert_eq!(rate_report(&st(false, Some(21.0)))["its"], 0.0, "angehalten");
         assert_eq!(rate_report(&st(true, Some(f64::NAN)))["its"], 0.0);
+        // Rechnet: nach dem Zustand der Miner, auch ohne Messwert
+        let with = |running, rate, states: &[&str]| Status {
+            parts: states.iter().map(|s| PartStatus { state: Some(s.to_string()), ..Default::default() }).collect(),
+            ..st(running, rate)
+        };
+        assert_eq!(rate_report(&with(true, None, &["waiting", "working"])), json!({ "its": 0.0, "computing": true }));
+        assert_eq!(rate_report(&with(true, Some(3.0), &["waiting"])), json!({ "its": 3.0, "computing": false }), "alter Messwert, CPU ruht");
+        assert_eq!(rate_report(&with(false, None, &["working"]))["computing"], false);
+        assert_eq!(rate_report(&st(true, None))["computing"], false, "gerade gestartet");
     }
 
     #[test]

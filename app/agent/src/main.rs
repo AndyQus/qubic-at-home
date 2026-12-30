@@ -342,7 +342,7 @@ fn reason_text(key: &str) -> &str {
         "status.running" => "rechnet",
         "status.waiting_pool" => "läuft, in der Warteschlange bei qubic.li",
         "status.no_gateway" => "läuft, kein Platz beim Verteiler von qubic.li (voll oder nicht erreichbar)",
-        "status.waiting_pool_long" => "läuft, seit über 30 Min. keine Arbeit vom Pool: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens)",
+        "status.waiting_pool_long" => "läuft, seit über 30 Min. keine Arbeit vom Pool (meist liegt das an qubic.li, einfach laufen lassen)",
         "status.split" => "Aufteilung geändert",
         "status.no_worker" => "läuft, aber kein Rechenprozess (siehe Log)",
         "status.paused_user" => "pausiert",

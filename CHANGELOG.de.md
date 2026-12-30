@@ -8,6 +8,8 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 - **App ohne Namen von Personen:** Das Feld *Name (öffentlich)* und die Rangliste nach Personen entfallen. Der Reiter in den Einstellungen heißt *Team und Karte*, die Rangliste zeigt nur noch Teams.
 - **Die App erkennt, ob die Kerne wirklich rechnen:** Nach dem Start meldet der qli-Client 0 it/s, bis der erste Auftrag fertig ist, meist nach 20 bis 25 Minuten. Bisher stand in dieser Zeit „in der Warteschlange“, obwohl der PC rechnete. Jetzt richtet sich die App bei den Kernen nach der CPU-Nutzung der Rechenprozesse und zeigt „Rechnet – erster Messwert meist nach 20 bis 25 Minuten“ und „–“ statt 0 it/s. „In der Warteschlange“ erscheint erst, wenn die CPU eine Minute lang ruht. *Heute gerechnet*, *Deine Lösungen pro Stunde* und der Hinweis nach 30 Minuten ohne Arbeit richten sich ebenfalls danach. Bei der Grafikkarte bleibt alles wie bisher.
+- **Server-Webseite zählt rechnende PCs sofort:** Die App meldet dem Server zusätzlich, ob sie gerade rechnet. *Rechnen gerade* zählt einen PC damit schon vor dem ersten Messwert. Bei App 0.0.5 gilt weiter eine Leistung über 0.
+- **Hinweis nach 30 Minuten ohne Arbeit:** Er verweist nicht mehr auf das Token, sondern sagt, dass es meist an qubic.li liegt und der Miner einfach weiterlaufen soll.
 
 ## [0.0.5] – 2026-12-30
 

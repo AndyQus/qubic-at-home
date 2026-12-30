@@ -358,6 +358,13 @@ test('Unterstützer je Projekt: angemeldete Geräte und die, die gerade rechnen'
   assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, its: 0 });
   own.prepare("UPDATE devices SET busy_at = busy_at - 400 WHERE device_id = 'd1'").run();
   assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, computing: 0, its: 0 });
+  // Erster Auftrag: noch kein Messwert, die App meldet trotzdem, dass sie rechnet
+  reportRate(own, 'd1', { its: 0, computing: true });
+  assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, its: 0 });
+  // Umgekehrt: alter Messwert, aber der Miner wartet
+  own.prepare("UPDATE devices SET busy_at = busy_at - 400 WHERE device_id = 'd1'").run();
+  reportRate(own, 'd1', { its: 100, computing: false });
+  assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, computing: 0 });
   reportRate(own, 'd1', { its: 100 });
   const s = createServer(createApp({ db: own, cfg, pool: demoAdapter(), getProjects: getLoaded }));
   await new Promise((r) => s.listen(0, r));
@@ -678,6 +685,7 @@ test('Leistung: Summe gesamt und je Team, nur signiert, nur gültige und frische
     assert.deepEqual(await total(), { its: null, devices: 0 }, 'ohne Meldung kein erfundener Wert');
     assert.equal((await call('PUT', '/v1/me/rate', { its: 5 })).status, 401);
     for (const its of [-1, 1e9, '5', null]) assert.equal((await call('PUT', '/v1/me/rate', { its }, a)).status, 400, String(its));
+    assert.equal((await call('PUT', '/v1/me/rate', { its: 1, computing: 'ja' }, a)).status, 400);
     await call('PUT', '/v1/me/rate', { its: 100.04 }, a);
     await call('PUT', '/v1/me/rate', { its: 20 }, a2);
     await call('PUT', '/v1/me/rate', { its: 7 }, b);

@@ -90,9 +90,9 @@ export function mapPoints(db, activeMinutes, mapHours = 24) {
 }
 
 // Was gerade läuft, aus den Meldungen der Apps und ohne den Pool (der bestätigt Lösungen erst später oder gar nicht je Gerät):
-// connected: App hat sich in den letzten activeMinutes Minuten gemeldet (alle Versionen). computing: Leistung über 0 in den
-// letzten 5 Minuten, its: Summe der letzten Werte. Nur Apps ab 0.0.5 melden Leistung; sind nur ältere verbunden, ist
-// computing unbekannt (null) und nicht 0.
+// connected: App hat sich in den letzten activeMinutes Minuten gemeldet (alle Versionen). computing: in den letzten
+// 5 Minuten als rechnend gemeldet (reportRate in accounts.js), its: Summe der letzten Werte. Nur Apps ab 0.0.5 melden
+// Leistung; sind nur ältere verbunden, ist computing unbekannt (null) und nicht 0.
 const LIVE = 'COUNT(*) AS devices, SUM(last_ts >= ?) AS connected, SUM(COALESCE(busy_at, 0) >= ?) AS computing, SUM(CASE WHEN rate_at >= ? THEN rate_its END) AS its';
 const liveArgs = (activeMinutes) => [now() - activeMinutes * 60, now() - RATE_SECONDS, now() - RATE_SECONDS];
 const live = (r) => ({ devices: r.devices, connected: r.connected ?? 0, computing: r.its == null && r.connected > 0 ? null : r.computing ?? 0, its: round1(r.its) });
