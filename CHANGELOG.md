@@ -4,6 +4,14 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
+## [0.0.5] – 2026-12-30
+
+- **Total performance on the server web page:** a new tile adds up the current performance (it/s, cores and graphics card) of all devices, and the *Teams* tab shows it per team in its own column, for privacy only when at least two members are computing. For this, the app and the service for rented servers report their current performance to the Qubic@home server once a minute, nothing else. Older app versions do not report it and are not included.
+- **Connected now** also counts rented servers running this version.
+- The two price tiles are gone from the server web page; the app still shows the price.
+- **Easier start on the server web page:** a **Download the app** button at the top leads straight to the downloads, and the page opens with the *Teams* tab as long as there are no confirmed solutions for the leaderboard. **Active now** only appears once the pool provides confirmed solutions.
+- The server records the hourly average of the total performance for a later chart: totals only, no devices or people.
+
 ## [0.0.4] – 2026-12-30
 
 Server only; the app stays at 0.0.3.

@@ -7,6 +7,10 @@ import { kvGet, now } from './db.js';
 export const ANONYMOUS_TEAM = 'Anonymous';
 export const ANONYMOUS_COUNTRY = 'MV';
 
+// Gemeldete Leistung zählt, solange die Meldung höchstens so alt ist (die App meldet sich jede Minute).
+const RATE_SECONDS = 5 * 60;
+const round1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
+
 const currentEpoch = (db) => kvGet(db, 'network')?.value?.epoch ?? null;
 
 // Rangliste: nur vom Pool bestätigte Lösungen, pro Teilnehmer oder pro Team.
@@ -29,6 +33,18 @@ export function leaderboard(db, { by = 'person', epoch, limit = 100 } = {}) {
   };
 }
 
+// Aktuelle Leistung je Team (Schlüssel null: ohne Team); es fehlt, wer nichts meldet (z. B. ältere App-Versionen).
+// Privatsphäre: Rechnet in einem Team gerade nur eine Person, wäre die Summe ihre persönliche Leistung, also fehlt es.
+// Ist das nur bei einem Team so, ließe sie sich als Gesamtleistung minus alle anderen Teams ausrechnen. Dann fehlt
+// zusätzlich das kleinste sichtbare Team, sodass die Differenz immer mehrere Personen umfasst.
+function teamRates(db) {
+  const rows = db.prepare(`SELECT p.team AS team, SUM(d.rate_its) AS its, COUNT(DISTINCT CASE WHEN d.rate_its > 0 THEN p.key END) AS computing
+      FROM devices d JOIN participants p ON p.key = d.participant WHERE d.rate_at >= ? GROUP BY p.team ORDER BY its`).all(now() - RATE_SECONDS);
+  const hidden = rows.filter((r) => r.computing === 1);
+  if (hidden.length === 1) hidden.push(rows.find((r) => r.computing > 1));
+  return new Map(rows.filter((r) => !hidden.includes(r)).map((r) => [r.team, round1(r.its)]));
+}
+
 // Alle vorhandenen Teams mit Mitgliederzahl, zur Auswahl in der App und für die Webseite.
 // Die Lösungen sind die bestätigten der aktuellen Epoche (0, wenn das Team gerade nicht rechnet).
 export function teams(db) {
@@ -38,13 +54,14 @@ export function teams(db) {
           WHERE q.team = p.team AND w.epoch = ?), 0) AS solutions
       FROM participants p WHERE p.team IS NOT NULL
       GROUP BY p.team ORDER BY members DESC, p.team COLLATE NOCASE LIMIT 1000`).all(ep);
+  const rates = teamRates(db);
   const members = db.prepare('SELECT COUNT(*) AS n FROM participants WHERE team IS NULL').get().n;
   const solutions = db.prepare(`SELECT COALESCE(SUM(w.solutions), 0) AS n FROM work w JOIN devices d ON d.alias = w.alias
       JOIN participants p ON p.key = d.participant WHERE p.team IS NULL AND w.epoch = ?`).get(ep).n;
   return {
     epoch: ep === -1 ? null : ep,
-    teams: rows.map((r) => ({ name: r.name, members: r.members, solutions: r.solutions })),
-    anonymous: { name: ANONYMOUS_TEAM, members, solutions },
+    teams: rows.map((r) => ({ name: r.name, members: r.members, solutions: r.solutions, its: rates.get(r.name) ?? null })),
+    anonymous: { name: ANONYMOUS_TEAM, members, solutions, its: rates.get(null) ?? null },
   };
 }
 
@@ -66,12 +83,13 @@ export function mapPoints(db, activeMinutes, mapHours = 24) {
       WHERE w.epoch = ? AND w.updated_at >= ?`).get(ep ?? -1, since).n;
   const registeredDevices = db.prepare('SELECT COUNT(*) AS n FROM devices').get().n;
   // Die App fragt etwa jede Minute signiert ihr Profil ab; last_ts ist also ihr letztes Lebenszeichen.
-  // Das heißt „App läuft und erreicht den Server“, nicht „rechnet gerade“. Der Server-Dienst (Agent) meldet sich nicht.
+  // Das heißt „App läuft und erreicht den Server“, nicht „rechnet gerade“. Der Server-Dienst (Agent) meldet sich ab 0.0.5.
   const connected = db.prepare('SELECT COUNT(*) AS n FROM devices WHERE last_ts >= ?').get(since).n;
+  const rate = db.prepare('SELECT SUM(rate_its) AS its, COUNT(*) AS devices FROM devices WHERE rate_at >= ?').get(now() - RATE_SECONDS);
   const registered = db.prepare(`SELECT country, COUNT(*) AS count FROM participants
       WHERE show_on_map = 1 AND country IS NOT NULL GROUP BY country ORDER BY count DESC, country`).all();
   const anonymous = db.prepare('SELECT COUNT(*) AS n FROM participants WHERE team IS NULL AND (show_on_map = 0 OR country IS NULL)').get().n;
-  return { registeredDevices, connectedDevices: connected, activeParticipants: active, mapHours, countries, registered, anonymous: { country: ANONYMOUS_COUNTRY, count: anonymous } };
+  return { registeredDevices, connectedDevices: connected, reportedRate: { its: round1(rate.its), devices: rate.devices }, activeParticipants: active, mapHours, countries, registered, anonymous: { country: ANONYMOUS_COUNTRY, count: anonymous } };
 }
 
 // Unterstützer je Projekt: angemeldete Geräte im Modus "Für ein Projekt" und davon die,
@@ -84,6 +102,17 @@ export function projectSupport(db, activeMinutes) {
         SUM(EXISTS (SELECT 1 FROM work w WHERE w.alias = d.alias AND w.epoch = ? AND w.updated_at >= ?)) AS active
       FROM devices d WHERE d.mode = 'project' AND d.project_id IS NOT NULL GROUP BY d.project_id`).all(ep, since);
   return Object.fromEntries(rows.map((r) => [r.id, { devices: r.devices, active: r.active ?? 0 }]));
+}
+
+// Verlauf für eine spätere Kurve: je Stunde die Summe der Messungen (alle POLL_SECONDS) und ihre Anzahl, also Mittelwerte
+// über alle Geräte. Keine Geräte, Teams oder Personen. Ohne gemeldete Leistung entsteht kein Eintrag.
+export function recordHistory(db, at = now()) {
+  const r = db.prepare('SELECT SUM(rate_its) AS its, COUNT(*) AS devices FROM devices WHERE rate_at >= ?').get(at - RATE_SECONDS);
+  if (!r.devices) return false;
+  db.prepare(`INSERT INTO rate_history (hour, samples, its_sum, devices_sum) VALUES (?, 1, ?, ?)
+    ON CONFLICT(hour) DO UPDATE SET samples = samples + 1, its_sum = its_sum + excluded.its_sum, devices_sum = devices_sum + excluded.devices_sum`)
+    .run(at - (at % 3600), r.its, r.devices);
+  return true;
 }
 
 // Kurs zu einem Zeitpunkt aus den eigenen Messungen (höchstens 2 Stunden alt) plus EZB-Kurs.

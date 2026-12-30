@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, kvSet } from '../src/db.js';
-import { projectSupport, mapPoints, teams } from '../src/stats.js';
+import { projectSupport, mapPoints, teams, recordHistory } from '../src/stats.js';
 import { createApp } from '../src/app.js';
 import { loadProjects, loadMinerManifest } from '../src/projects.js';
 import { demoAdapter } from '../src/pool/demo.js';
@@ -131,7 +131,7 @@ test('Teams: vorhandene Teams werden aufgelistet, gleiche Namen in anderer Schre
   assert.equal(typeof row.solutions, 'number');
   assert.equal(t.body.teams.filter((x) => x.name.toLowerCase() === 'rechenfreunde').length, 1);
   // keine persönlichen Daten in der Liste
-  assert.deepEqual(Object.keys(row).sort(), ['members', 'name', 'solutions']);
+  assert.deepEqual(Object.keys(row).sort(), ['its', 'members', 'name', 'solutions']);
 });
 
 test('Wiederholte oder gefälschte Signaturen werden abgelehnt', async () => {
@@ -589,7 +589,64 @@ test('Ohne Team und Land: Gruppe „Anonymous“, auf der Karte symbolisch Maled
     const add = own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) SELECT 201, alias, ?, 1 FROM devices WHERE device_id = ?');
     add.run(5, a.id);
     add.run(3, b.id);
-    assert.deepEqual(teams(own).anonymous, { name: 'Anonymous', members: 1, solutions: 3 });
+    assert.deepEqual(teams(own).anonymous, { name: 'Anonymous', members: 1, solutions: 3, its: null });
+  } finally { base = old; srv.close(); own.close(); }
+});
+
+test('Leistung: Summe gesamt und je Team, nur signiert, nur gültige und frische Werte', async () => {
+  const own = openDb(':memory:');
+  kvSet(own, 'network', { epoch: 201 });
+  const srv = createServer(createApp({ db: own, cfg, pool: qubicLiAdapter(), getProjects: getLoaded }));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const old = base;
+  base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const join = async (letter, team) => {
+      const d = newDevice();
+      d.id = (await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'self', address: letter.repeat(60) })).body.deviceId;
+      if (team) await call('PUT', '/v1/me', { team }, d);
+      return d;
+    };
+    const a = await join('A', 'Team Germany');
+    const a2 = await join('A'); // zweites Gerät derselben Person zählt zum selben Team
+    const b = await join('B');
+    const total = async () => (await call('GET', '/v1/map')).body.reportedRate;
+    assert.deepEqual(await total(), { its: null, devices: 0 }, 'ohne Meldung kein erfundener Wert');
+    assert.equal((await call('PUT', '/v1/me/rate', { its: 5 })).status, 401);
+    for (const its of [-1, 1e9, '5', null]) assert.equal((await call('PUT', '/v1/me/rate', { its }, a)).status, 400, String(its));
+    await call('PUT', '/v1/me/rate', { its: 100.04 }, a);
+    await call('PUT', '/v1/me/rate', { its: 20 }, a2);
+    await call('PUT', '/v1/me/rate', { its: 7 }, b);
+    assert.deepEqual(await total(), { its: 127, devices: 3 });
+    // Privatsphäre: Rechnet in einem Team nur eine Person (auch mit zwei Geräten), bleibt ihre Leistung verborgen
+    assert.equal(teams(own).teams[0].its, null);
+    assert.equal(teams(own).anonymous.its, null);
+    const c = await join('C', 'Team Germany');
+    await call('PUT', '/v1/me/rate', { its: 0 }, c);
+    assert.equal(teams(own).teams[0].its, null, 'das zweite Mitglied rechnet nicht');
+    own.prepare('UPDATE devices SET rate_its = 3 WHERE device_id = ?').run(c.id);
+    // Zwei rechnen in Team Germany, aber nur eine Person in „Anonymous“: Gesamt minus Team ergäbe deren Leistung
+    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [null, null]);
+    const e = await join('E');
+    await call('PUT', '/v1/me/rate', { its: 1 }, e);
+    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [123, 8], 'überall mindestens zwei');
+    own.prepare('UPDATE devices SET rate_its = 0 WHERE device_id IN (?, ?)').run(b.id, e.id);
+    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [123, 0], 'wer nicht rechnet, muss nicht geschützt werden');
+    own.prepare('UPDATE devices SET rate_its = 7 WHERE device_id = ?').run(b.id);
+    own.prepare('UPDATE devices SET rate_at = NULL, rate_its = NULL WHERE device_id = ?').run(e.id);
+    // Verlauf: Mittelwerte je Stunde
+    const t0 = Math.floor(Date.now() / 1000);
+    assert.equal(recordHistory(own, t0), true);
+    own.prepare('UPDATE devices SET rate_its = 0 WHERE device_id = ?').run(c.id);
+    recordHistory(own, t0);
+    const h = own.prepare('SELECT * FROM rate_history').all();
+    assert.equal(h.length, 1);
+    assert.equal(h[0].hour % 3600, 0);
+    assert.deepEqual([h[0].samples, Math.round(h[0].its_sum), h[0].devices_sum], [2, 257, 8]);
+    assert.equal(recordHistory(own, t0 + 86400), false, 'ohne frische Meldung kein Eintrag');
+    // Meldung älter als 5 Minuten: Gerät ist aus und zählt nicht mehr
+    own.prepare('UPDATE devices SET rate_at = rate_at - 400 WHERE device_id = ?').run(a.id);
+    assert.deepEqual(await total(), { its: 27, devices: 3 });
   } finally { base = old; srv.close(); own.close(); }
 });
 

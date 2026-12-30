@@ -932,6 +932,7 @@ pub fn run() {
             tauri::async_runtime::spawn(engine::control_loop(core.clone(), move |st| {
                 let _ = h1.emit("status", st.clone());
             }));
+            tauri::async_runtime::spawn(engine::rate_loop(core.clone()));
             tauri::async_runtime::spawn(engine::payout_loop(core.clone(), move |amount| {
                 let _ = h2.emit("payout", amount.to_string());
             }));

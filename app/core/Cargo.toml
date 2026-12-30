@@ -1,6 +1,6 @@
 [package]
 name = "qubic-at-home-core"
-version = "0.0.3"
+version = "0.0.5"
 description = "Qubic@home – Programmkern ohne Oberfläche (App und Server-Dienst)"
 authors = ["andyqus"]
 edition = "2021"

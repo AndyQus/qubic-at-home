@@ -12,7 +12,7 @@ Schenke die freie Rechenzeit deines Computers Aigarth, der offenen KI, die von d
 
 Die Bilder stammen aus der Browser-Vorschau mit Beispieldaten; die Qubic-Adresse darauf ist erfunden.
 
-> Status: Version 0.0.3, erste öffentliche Version, frühe Entwicklung. Bis 1.0.0 können sich Schnittstellen noch ändern. Änderungen siehe [CHANGELOG.de.md](CHANGELOG.de.md).
+> Status: Version 0.0.5, frühe Entwicklung. Bis 1.0.0 können sich Schnittstellen noch ändern. Änderungen siehe [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## Was ist das?
 

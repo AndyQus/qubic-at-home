@@ -3,7 +3,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kvGet, now } from './db.js';
 import { verifySignature, requestMessage } from './crypto.js';
-import { HttpError, registerDevice, updateProfile, getProfile, createTransferCode, claimWithCode } from './accounts.js';
+import { HttpError, registerDevice, updateProfile, getProfile, reportRate, createTransferCode, claimWithCode } from './accounts.js';
 import { leaderboard, mapPoints, priceAt, projectSupport, teams } from './stats.js';
 import { publicProjects } from './pollers.js';
 import { compareVersions, autoManifest } from './minerRelease.js';
@@ -175,10 +175,11 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
     'POST /v1/devices/register': (_q, body) => registerDevice(db, body, getProjects()),
     'GET /v1/me': (_q, _b, deviceId) => getProfile(db, deviceId),
     'PUT /v1/me': (_q, body, deviceId) => updateProfile(db, deviceId, body),
+    'PUT /v1/me/rate': (_q, body, deviceId) => reportRate(db, deviceId, body),
     'POST /v1/me/transfer-code': (_q, _b, deviceId) => createTransferCode(db, deviceId),
     'POST /v1/me/claim': (_q, body, deviceId) => claimWithCode(db, deviceId, body),
   };
-  const signed = new Set(['GET /v1/me', 'PUT /v1/me', 'POST /v1/me/transfer-code', 'POST /v1/me/claim']);
+  const signed = new Set(['GET /v1/me', 'PUT /v1/me', 'PUT /v1/me/rate', 'POST /v1/me/transfer-code', 'POST /v1/me/claim']);
 
   return async function handle(req, res) {
     const url = new URL(req.url, 'http://local');

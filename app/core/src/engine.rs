@@ -1085,6 +1085,24 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
     }
 }
 
+/// Leistung für den Server: Kerne und Grafikkarte zusammen in it/s, 0 solange nichts rechnet.
+fn rate_report(st: &Status) -> Value {
+    let its = if st.running { st.rate.filter(|r| r.is_finite() && *r >= 0.0).unwrap_or(0.0) } else { 0.0 };
+    json!({ "its": (its * 10.0).round() / 10.0 })
+}
+
+/// Leistungs-Takt: meldet dem Qubic@home-Server jede Minute die aktuelle Leistung dieses Geräts, für die Gesamtleistung
+/// auf der Webseite. Sonst wird nichts übertragen. Ältere Server kennen den Pfad nicht; Fehler bleiben ohne Folgen.
+pub async fn rate_loop(core: std::sync::Arc<Core>) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        if core.device().is_some() {
+            let body = rate_report(&core.status.lock().unwrap());
+            let _ = core.signed("PUT", "/v1/me/rate", Some(&body)).await;
+        }
+    }
+}
+
 /// Auszahlungs-Takt: alle 10 Minuten Eingänge auf der eigenen Adresse erfassen.
 /// `on_payout` bekommt die Menge eines neuen Eingangs.
 pub async fn payout_loop(core: std::sync::Arc<Core>, on_payout: impl Fn(u128) + Send + 'static) {
@@ -1326,6 +1344,15 @@ mod tests {
         assert_eq!(sum_opt(None, None), None);
         assert_eq!(sum_opt(Some(10.0), None), Some(10.0));
         assert_eq!(sum_opt(Some(10.0), Some(5.0)), Some(15.0));
+    }
+
+    #[test]
+    fn rate_report_is_zero_unless_computing() {
+        let st = |running, rate| Status { running, rate, ..Default::default() };
+        assert_eq!(rate_report(&st(true, Some(21.46)))["its"], 21.5);
+        assert_eq!(rate_report(&st(true, None))["its"], 0.0);
+        assert_eq!(rate_report(&st(false, Some(21.0)))["its"], 0.0, "angehalten");
+        assert_eq!(rate_report(&st(true, Some(f64::NAN)))["its"], 0.0);
     }
 
     #[test]

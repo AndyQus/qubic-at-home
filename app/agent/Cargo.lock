@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "qubic-at-home-agent"
-version = "0.0.3"
+version = "0.0.5"
 dependencies = [
  "chrono",
  "qubic-at-home-core",
@@ -974,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "qubic-at-home-core"
-version = "0.0.3"
+version = "0.0.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",

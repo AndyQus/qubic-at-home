@@ -1,6 +1,6 @@
 {
   "name": "qubic-at-home-server",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Server für Qubic@home: Rangliste, Weltkarte, Projekte, Netzwerk- und Kursdaten",
   "type": "module",
   "private": true,

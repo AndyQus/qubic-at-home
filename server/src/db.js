@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS fx (
   date        TEXT PRIMARY KEY,            -- YYYY-MM-DD (EZB)
   usd_per_eur REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rate_history (
+  hour        INTEGER PRIMARY KEY,         -- Beginn der Stunde (Unix-Sekunden)
+  samples     INTEGER NOT NULL,            -- Zahl der Messungen; Mittelwert = Summe / samples
+  its_sum     REAL NOT NULL,               -- gemeldete Leistung aller Geräte (it/s)
+  devices_sum INTEGER NOT NULL             -- Geräte, die Leistung gemeldet haben
+);
 CREATE TABLE IF NOT EXISTS kv (
   k TEXT PRIMARY KEY,
   v TEXT NOT NULL,
@@ -66,6 +72,9 @@ export function openDb(path) {
 function migrate(db) {
   const cols = db.prepare('PRAGMA table_info(participants)').all().map((c) => c.name);
   if (!cols.includes('country')) db.exec('ALTER TABLE participants ADD COLUMN country TEXT');
+  // Leistung, die die App selbst meldet (it/s, Kerne und Grafikkarte zusammen), und wann. Nur der letzte Wert.
+  const dev = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
+  if (!dev.includes('rate_its')) db.exec('ALTER TABLE devices ADD COLUMN rate_its REAL; ALTER TABLE devices ADD COLUMN rate_at INTEGER');
   db.exec('UPDATE participants SET city = NULL, lat = NULL, lon = NULL WHERE city IS NOT NULL OR lat IS NOT NULL OR lon IS NOT NULL');
 }
 

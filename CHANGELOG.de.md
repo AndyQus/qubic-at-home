@@ -4,6 +4,14 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
+## [0.0.5] – 2026-12-30
+
+- **Gesamtleistung auf der Server-Webseite:** Eine neue Kachel zählt die aktuelle Leistung (it/s, Kerne und Grafikkarte) aller Geräte zusammen, und der Tab *Teams* zeigt sie je Team in einer eigenen Spalte, zum Schutz der Privatsphäre erst ab zwei Mitgliedern, die gerade rechnen. Dafür melden die App und der Dienst für gemietete Server dem Qubic@home-Server einmal pro Minute ihre aktuelle Leistung, sonst nichts. Ältere App-Versionen melden sie nicht und fehlen in der Summe.
+- **Gerade verbunden** zählt auch gemietete Server mit dieser Version.
+- Die beiden Kurs-Kacheln auf der Server-Webseite sind entfallen; die App zeigt den Kurs weiter.
+- **Leichterer Einstieg auf der Server-Webseite:** Ein Knopf **App herunterladen** ganz oben führt direkt zu den Downloads, und die Seite startet mit dem Tab *Teams*, solange es für die Rangliste keine bestätigten Lösungen gibt. **Gerade aktiv** erscheint erst, wenn der Pool bestätigte Lösungen liefert.
+- Der Server schreibt den Stundenmittelwert der Gesamtleistung für eine spätere Kurve mit: nur Summen, keine Geräte oder Personen.
+
 ## [0.0.4] – 2026-12-30
 
 Nur Server; die App bleibt bei 0.0.3.

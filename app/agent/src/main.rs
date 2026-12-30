@@ -227,6 +227,7 @@ async fn run(dir: std::path::PathBuf) -> Result<(), String> {
             let _ = std::fs::rename(&tmp, status_dir.join("status.json"));
         }
     }));
+    tokio::spawn(engine::rate_loop(core.clone()));
     let api = tokio::spawn(server::serve(server::Shared::new(core.clone(), fingerprint, false), addr, acceptor));
     tokio::select! {
         r = api => match r {

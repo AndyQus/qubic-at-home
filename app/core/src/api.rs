@@ -13,6 +13,8 @@ pub const SIGNING_PUBKEY: Option<&str> = option_env!("AH_SIGNING_PUBKEY");
 pub struct Api {
     http: reqwest::Client,
     last_ts: AtomicI64,
+    /// Signierte Anfragen nacheinander senden: Der Server nimmt nur steigende Zeitstempel an, überholte lehnt er ab.
+    signing: tokio::sync::Mutex<()>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -98,7 +100,7 @@ impl Api {
             .user_agent(concat!("Qubic@home/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("HTTP-Client");
-        Api { http, last_ts: AtomicI64::new(0) }
+        Api { http, last_ts: AtomicI64::new(0), signing: tokio::sync::Mutex::new(()) }
     }
 
     pub fn http(&self) -> &reqwest::Client {
@@ -129,6 +131,7 @@ impl Api {
 
     /// Signierte Anfrage: METHODE\nPFAD\nZEITSTEMPEL\nTEXT, Zeitstempel immer steigend.
     pub async fn signed(&self, base: &str, method: &str, path: &str, body: Option<&Value>, key: &DeviceKey, device_id: &str) -> Result<Value, String> {
+        let _turn = self.signing.lock().await;
         let raw = body.map(|b| b.to_string()).unwrap_or_default();
         let now = chrono::Utc::now().timestamp();
         let ts = self.last_ts.fetch_max(now, Ordering::SeqCst).max(now - 1) + 1;
@@ -254,6 +257,15 @@ mod tests {
         assert_eq!(me["team"], "Team Test");
         let me2 = api.signed(&base, "GET", "/v1/me", None, &key, &d.device_id).await.unwrap();
         assert_eq!(me2["name"], "Test Rust");
+        let rate = api.signed(&base, "PUT", "/v1/me/rate", Some(&serde_json::json!({ "its": 21.5 })), &key, &d.device_id).await.unwrap();
+        assert_eq!(rate["ok"], true);
+        // Gleichzeitige Anfragen dürfen sich nicht überholen (sonst „Anfrage wurde schon verwendet“)
+        let idle = serde_json::json!({ "its": 0.0 });
+        let (a, b) = tokio::join!(
+            api.signed(&base, "GET", "/v1/me", None, &key, &d.device_id),
+            api.signed(&base, "PUT", "/v1/me/rate", Some(&idle), &key, &d.device_id)
+        );
+        assert!(a.is_ok() && b.is_ok());
         let code = api.signed(&base, "POST", "/v1/me/transfer-code", Some(&serde_json::json!({})), &key, &d.device_id).await.unwrap();
         assert!(code["code"].as_str().unwrap().contains('-'));
         // Seed wird abgelehnt

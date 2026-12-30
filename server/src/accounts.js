@@ -54,6 +54,16 @@ export function registerDevice(db, body, projects) {
   return { deviceId, alias, payoutAddress: payout, participant: participantKey, isOwner: owner === deviceId };
 }
 
+// Aktuelle Leistung eines Geräts in it/s, von der App selbst gemeldet und deshalb nicht überprüfbar.
+// Sie dient nur der Anzeige (Summen) und zählt nie für die Rangliste. Die Obergrenze hält Unsinn aus der Summe.
+export const MAX_RATE = 1_000_000;
+export function reportRate(db, deviceId, body) {
+  const its = body?.its;
+  if (typeof its !== 'number' || !Number.isFinite(its) || its < 0 || its > MAX_RATE) throw new HttpError(400, 'Ungültige Leistung');
+  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ? WHERE device_id = ?').run(its, now(), deviceId);
+  return { ok: true };
+}
+
 function requireOwner(db, deviceId) {
   const d = db.prepare('SELECT participant FROM devices WHERE device_id = ?').get(deviceId);
   const p = db.prepare('SELECT * FROM participants WHERE key = ?').get(d.participant);

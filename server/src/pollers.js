@@ -1,5 +1,6 @@
 import { kvSet, kvGet, now } from './db.js';
 import { normalizeTask } from './tasks.js';
+import { recordHistory } from './stats.js';
 import { fetchLatestRelease, checkIntervalSeconds, autoManifest } from './minerRelease.js';
 
 // Holt regelmäßig Netzwerkdaten, Kurs, EZB-Kurs und die bestätigte Arbeit.
@@ -110,6 +111,7 @@ export function startPollers(db, cfg, pool, log = console, getProjects = () => n
     await run('price', () => pollPrice(db, cfg));
     await run('task', () => pollTask(db, cfg));
     await run('work', () => pollWork(db, pool));
+    await run('history', () => recordHistory(db));
   };
   tick();
   run('fx', () => pollFx(db, cfg));
