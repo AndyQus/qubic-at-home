@@ -4,6 +4,14 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
+## [0.0.4] – 2026-12-30
+
+Server only; the app stays at 0.0.3.
+
+- **Server web page: registrations are visible immediately.** New tiles **Registered devices** with the total number and **Connected now** with the devices whose app is running and has contacted the server in the last 15 minutes, both independent of the pool. The web page's world map also shows everyone registered right away (countries only with consent) instead of waiting for confirmed solutions. The leaderboard still counts confirmed solutions only.
+- **Group "Anonymous" on the server web page:** anyone who has not entered a team counts towards it. Those who have not entered a country either appear on the web page's world map at the Maldives, marked as symbolic. The app is unchanged.
+- The *Teams* and *World map* tabs of the server web page explain where to enter a team or country in the app.
+
 ## [0.0.3] – 2026-12-30
 
 First public version **0.0.3**.

@@ -4,6 +4,14 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
+## [0.0.4] – 2026-12-30
+
+Nur Server; die App bleibt bei 0.0.3.
+
+- **Server-Webseite: Anmeldungen sind sofort sichtbar.** Neue Kacheln **Angemeldete Geräte** mit der Gesamtzahl und **Gerade verbunden** mit den Geräten, deren App läuft und sich in den letzten 15 Minuten beim Server gemeldet hat, beides unabhängig vom Pool. Auch die Weltkarte der Webseite zeigt sofort alle Angemeldeten (Länder nur mit Zustimmung), statt auf bestätigte Lösungen zu warten. Die Rangliste zählt weiter nur bestätigte Lösungen.
+- **Gruppe „Anonymous“ auf der Server-Webseite:** Wer kein Team eingetragen hat, zählt dazu. Wer auch kein Land eingetragen hat, steht auf der Weltkarte der Webseite bei den Malediven, als symbolisch gekennzeichnet. Die App ist unverändert.
+- Die Tabs *Teams* und *Weltkarte* der Server-Webseite erklären, wo man in der App ein Team oder Land einträgt.
+
 ## [0.0.3] – 2026-12-30
 
 Erste öffentliche Version **0.0.3**.

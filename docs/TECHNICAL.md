@@ -82,7 +82,7 @@ Deliberately **not**: "X % CPU time" via on/off cycling (temperature swings, har
 
 - No registration; the Qubic address is the account. Never process a seed.
 - Device key (generated locally) secures team and name changes. New PC: transfer code. Without the old PC: proof via small transfer of a fixed amount to the project address.
-- Teams: The server provides all existing teams under `GET /v1/teams`; app and website offer them for selection and display. Names with different capitalisation are mapped to the existing team on save.
+- Teams: The server provides all existing teams under `GET /v1/teams`; app and website offer them for selection and display. Names with different capitalisation are mapped to the existing team on save. Participants without a team form the group "Anonymous" on the web page (separate field `anonymous`, evaluated only, never stored); the app does not show it.
 - Project list: address proof + approval by a reviewer; list signed with a key that is not on the server; app verifies the signature; address changes must be confirmed by the user.
 
 ## Security rules
@@ -91,7 +91,7 @@ Deliberately **not**: "X % CPU time" via on/off cycling (temperature swings, har
 2. Only pool-confirmed work counts for the leaderboard and rewards.
 3. No hidden mode; mining only with explicit consent.
 4. Random numbers only from the system's secure random generator.
-5. World map only with consent and only per country (ISO code, e.g. `DE`): no city, no coordinates; the server only outputs the count per country. Never counts for rewards. The server deletes any previous city data on start.
+5. World map only with consent and only per country (ISO code, e.g. `DE`): no city, no coordinates; the server only outputs the count per country. Never counts for rewards. The server deletes any previous city data on start. Participants without a team and country appear on the web page only as a total, placed on the Maldives (`MV`) symbolically and labelled as such.
 
 ## Local testing
 

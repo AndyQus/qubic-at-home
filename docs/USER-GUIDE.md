@@ -162,7 +162,7 @@ On the home page *Split* shows the distribution and below it one line per miner:
 
 ## Viewing and suggesting projects
 
-The same world map is also on the server's web page under the *World map* tab.
+The server's web page also has a world map under the *World map* tab. It shows everyone registered who has shared their country, even if they are not computing right now. Everyone registered without a team and without a country appears there as "Anonymous (symbolic)" at the Maldives. This is not their location. In the *Teams* tab, everyone without a team counts towards the group "Anonymous". To change this, enter a team or country in the app under *Settings › Name, team and map*. The **Registered devices** tile shows how many registrations there have been in total, even if a device is not computing right now. **Connected now** counts the devices on which the app is running (contact within the last 15 minutes). **Active now** counts participants with solutions confirmed by the pool and stays at "–" until qubic.li provides them.
 
 An illustrated guide to downloading, installing and setting up (with pictures and short animations) is on the server's web page under the *Guide* tab: <https://qubic-at-home.qubic.tools/#guide>.
 

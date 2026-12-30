@@ -128,6 +128,8 @@
     <div class="card"><div class="label" data-i18n="epoch"></div><div class="value num" id="epoch">–</div></div>
     <div class="card"><div class="label" data-i18n="usd"></div><div class="value num" id="usd">–</div></div>
     <div class="card"><div class="label" data-i18n="eur"></div><div class="value num" id="eur">–</div></div>
+    <div class="card"><div class="label" data-i18n="registered"></div><div class="value num" id="registered">–</div></div>
+    <div class="card"><div class="label" data-i18n="connected"></div><div class="value num" id="connected">–</div></div>
     <div class="card"><div class="label" data-i18n="active"></div><div class="value num" id="active">–</div></div>
   </div>
   <div class="tabs" role="tablist">
@@ -141,7 +143,7 @@
   <table><thead><tr><th data-i18n="rank"></th><th data-i18n="name"></th><th data-i18n="team"></th><th data-i18n="solutions"></th></tr></thead><tbody id="rows"></tbody></table>
   </section>
   <section role="tabpanel" id="panel-teams" aria-labelledby="tab-teams" hidden>
-  <p data-i18n="teams_intro"></p>
+  <p id="teams-intro"></p>
   <table><thead><tr><th data-i18n="team"></th><th class="num" data-i18n="members"></th><th class="num" data-i18n="solutions_epoch"></th></tr></thead><tbody id="teams"></tbody></table>
   </section>
   <section role="tabpanel" id="panel-projects" aria-labelledby="tab-projects" hidden>
@@ -154,6 +156,7 @@
   </div>
   </section>
   <section role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden>
+  <p id="map-intro"></p>
   <div class="mapwrap">
     <div class="card"><svg id="worldmap" role="img"></svg><p class="muted" data-i18n="map_privacy" style="margin:8px 0 0"></p></div>
     <table><thead><tr><th data-i18n="country"></th><th class="num" data-i18n="participants"></th></tr></thead><tbody id="countries"></tbody></table>
@@ -167,8 +170,8 @@
 <script>
 const TEXT = {
   de: { title: 'Qubic@home – Server', running: 'Server läuft.', epoch: 'Epoche', usd: 'Kurs (USD je QUBIC)', eur: 'Kurs (EUR je QUBIC)',
-        active: 'Gerade aktiv', leaderboard: 'Rangliste', rank: 'Platz', name: 'Name', team: 'Team', solutions: 'Bestätigte Lösungen',
-        teams: 'Teams', teams_intro: 'Alle Teams, die es schon gibt. In der App kannst du einem davon beitreten oder ein eigenes anlegen.',
+        registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', active: 'Gerade aktiv', leaderboard: 'Rangliste', rank: 'Platz', name: 'Name', team: 'Team', solutions: 'Bestätigte Lösungen',
+        teams: 'Teams', teams_intro: '<b>So erscheint dein Team hier:</b> Öffne in der App <b>Einstellungen › Name, Team und Karte</b>, wähle bei <b>Team</b> ein vorhandenes aus oder <b>Eigenes Team anlegen …</b> und klicke auf <b>Speichern</b>. Solange du kein Team eingetragen hast, zählst du zur Gruppe „Anonymous“.',
         members: 'Mitglieder', solutions_epoch: 'Bestätigte Lösungen (Epoche)', no_teams: 'Noch keine Teams',
         empty: 'Noch keine Daten', waiting: 'Daten folgen, sobald qubic.li bestätigte Lösungen je Gerät bereitstellt.', demo: 'Demo-Daten (Pool-Adapter „demo“)',
         projects: 'Projekte', projects_intro: 'Für diese Projekte kann dein Computer in der App rechnen. Die Belohnung geht direkt an die angegebene Qubic-Adresse.',
@@ -181,14 +184,16 @@ const TEXT = {
         submit_text: 'Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request vor: einen Eintrag in server/projekte.json mit Name, Kürzel (höchstens 5 Zeichen), kurzer Beschreibung, Webseite und öffentlicher Qubic-ID. Nach der Prüfung wird die Liste neu signiert und erscheint hier und in der App.',
         submit_link: 'Zum Repository',
         guide: 'Anleitung',
-        map: 'Weltkarte', map_label: 'Weltkarte der Teilnehmer der letzten 24 Stunden nach Land', country: 'Land', participants: 'Teilnehmer',
+        map: 'Weltkarte', map_label: 'Weltkarte der angemeldeten Teilnehmer nach Land', country: 'Land', participants: 'Teilnehmer',
         participant_one: 'Teilnehmer', participant_other: 'Teilnehmer', no_countries: 'Noch niemand auf der Karte',
-        map_privacy: 'Nur mit Zustimmung und nur das Land: keine Städte, keine Standorte, keine Namen.',
+        map_intro: '<b>So erscheint dein Land hier:</b> Öffne in der App <b>Einstellungen › Name, Team und Karte</b>, wähle dein <b>Land</b>, setze den Haken bei <b>Auf der Weltkarte mitzählen (nur das Land)</b> und klicke auf <b>Speichern</b>.',
+        map_privacy: 'Die Karte zeigt alle Angemeldeten, auch wenn sie gerade nicht rechnen. Länder nur mit Zustimmung: keine Städte, keine Standorte, keine Namen. „Anonymous“ sind alle Angemeldeten ohne Team und ohne Land. Sie stehen symbolisch bei den Malediven, das ist nicht ihr Standort.',
+        anonymous_map: 'Anonymous (symbolisch)',
         miner: 'qli-Client', miner_new: 'neue Version bei qli', miner_mandatory: 'Pflicht-Update', miner_pending: 'noch nicht freigegeben',
         disc_label: 'Haftungsausschluss:', disc_text: 'Qubic@home ist eine Beta-Version und ein unabhängiges Community-Projekt, kein offizielles Produkt von Qubic oder qubic.li. Netzwerkdaten stammen von rpc.qubic.org, Kurse und die aktuelle Aufgabe des Netzwerks von report.qubic.tools, die Umrechnung in Euro von der Europäischen Zentralbank, neue Miner-Versionen von GitHub, die Ländergrenzen der Karte von Natural Earth. Keine Gewähr für Vollständigkeit, Richtigkeit oder Verfügbarkeit der Daten. Keine Finanz- oder Steuerberatung.' },
   en: { title: 'Qubic@home – Server', running: 'Server is running.', epoch: 'Epoch', usd: 'Price (USD per QUBIC)', eur: 'Price (EUR per QUBIC)',
-        active: 'Active now', leaderboard: 'Leaderboard', rank: 'Rank', name: 'Name', team: 'Team', solutions: 'Confirmed solutions',
-        teams: 'Teams', teams_intro: 'All teams that already exist. In the app you can join one of them or create your own.',
+        registered: 'Registered devices', connected: 'Connected now', active: 'Active now', leaderboard: 'Leaderboard', rank: 'Rank', name: 'Name', team: 'Team', solutions: 'Confirmed solutions',
+        teams: 'Teams', teams_intro: '<b>How to get your team listed here:</b> In the app, open <b>Settings › Name, team and map</b>, pick an existing one under <b>Team</b> or choose <b>Create your own team …</b>, then click <b>Save</b>. As long as you have not entered a team, you count towards the group "Anonymous".',
         members: 'Members', solutions_epoch: 'Confirmed solutions (epoch)', no_teams: 'No teams yet',
         empty: 'No data yet', waiting: 'Data will follow once qubic.li provides confirmed solutions per device.', demo: 'Demo data (pool adapter "demo")',
         projects: 'Projects', projects_intro: 'Your computer can work for these projects in the app. Rewards go directly to the Qubic address shown.',
@@ -201,9 +206,11 @@ const TEXT = {
         submit_text: 'Know a project that deserves support? Suggest it via pull request: an entry in server/projekte.json with name, short code (up to 5 characters), short description, website and public Qubic ID. After review, the list is re-signed and appears here and in the app.',
         submit_link: 'Go to repository',
         guide: 'Guide',
-        map: 'World map', map_label: 'World map of participants in the last 24 hours by country', country: 'Country', participants: 'Participants',
+        map: 'World map', map_label: 'World map of registered participants by country', country: 'Country', participants: 'Participants',
         participant_one: 'participant', participant_other: 'participants', no_countries: 'Nobody on the map yet',
-        map_privacy: 'Only with consent and only the country: no cities, no locations, no names.',
+        map_intro: '<b>How to get your country listed here:</b> In the app, open <b>Settings › Name, team and map</b>, select your <b>country</b>, tick <b>Count me on the world map (country only)</b> and click <b>Save</b>.',
+        map_privacy: 'The map shows everyone registered, even if they are not computing right now. Countries only with consent: no cities, no locations, no names. "Anonymous" is everyone registered without a team and without a country. They are placed on the Maldives symbolically, which is not their location.',
+        anonymous_map: 'Anonymous (symbolic)',
         miner: 'qli client', miner_new: 'new version at qli', miner_mandatory: 'mandatory update', miner_pending: 'not approved yet',
         disc_label: 'Disclaimer:', disc_text: 'Qubic@home is a beta version and an independent community project, not an official product of Qubic or qubic.li. Network data comes from rpc.qubic.org, prices and the current task of the network from report.qubic.tools, the conversion to euros from the European Central Bank, new miner versions from GitHub, and the country borders of the map from Natural Earth. No guarantee of completeness, accuracy or availability of the data. No financial or tax advice.' },
 };
@@ -258,16 +265,24 @@ function countryName(code) {
 }
 let lastMapKey = null;
 function renderMap(map) {
-  const list = map.countries ?? [];
-  $('countries').innerHTML = list.length
+  const list = map.registered ?? []; // alle Angemeldeten mit freigegebenem Land, unabhängig vom Pool
+  // Angemeldete ohne Team und Land: eigene Zeile und symbolischer Punkt (Malediven), getrennt von echten Ländern
+  const anon = map.anonymous?.count > 0 ? map.anonymous : null;
+  const anonRow = anon ? `<tr><td>${esc(t('anonymous_map'))}</td><td class="num">${fmtNum(anon.count)}</td></tr>` : '';
+  $('countries').innerHTML = anonRow + (list.length || anon
     ? list.map((c) => `<tr><td>${esc(countryName(c.country))}</td><td class="num">${fmtNum(c.count)}</td></tr>`).join('')
-    : `<tr><td colspan="2">${esc(t(map.waiting ? 'waiting' : 'no_countries'))}</td></tr>`;
+    : `<tr><td colspan="2">${esc(t('no_countries'))}</td></tr>`);
   $('worldmap').setAttribute('aria-label', t('map_label'));
   // Nur neu zeichnen, wenn sich Zahlen oder Sprache geändert haben (sonst verschwindet ein offener Tooltip).
-  const key = lang + JSON.stringify(list);
+  const key = lang + JSON.stringify([list, anon]);
   if (window.drawWorldMap && key !== lastMapKey) {
     lastMapKey = key;
-    drawWorldMap($('worldmap'), Object.fromEntries(list.map((c) => [c.country, c.count])), countryName,
+    const counts = Object.fromEntries(list.map((c) => [c.country, c.count]));
+    const real = anon ? counts[anon.country] ?? 0 : 0;
+    if (anon) counts[anon.country] = real + anon.count;
+    const nameOf = (code) => (code !== anon?.country ? countryName(code)
+      : real ? `${countryName(code)} + ${t('anonymous_map')}` : t('anonymous_map'));
+    drawWorldMap($('worldmap'), counts, nameOf,
       (n) => `${fmtNum(n)} ${t(n === 1 ? 'participant_one' : 'participant_other')}`);
   }
 }
@@ -282,21 +297,27 @@ function render() {
   const pending = ms.updatePending && ms.latest
     ? ` · <span class="demo">${esc(t('miner_new'))}: ${esc(ms.latest.version)}${ms.latest.mandatory ? ` (${esc(t('miner_mandatory'))})` : ''}, ${esc(t('miner_pending'))}</span>` : '';
   $('miner').innerHTML = ms.approved ? `· ${esc(t('miner'))} ${esc(ms.approved.version)}${pending}` : '';
-  $('teams').innerHTML = tm.teams?.length
-    ? tm.teams.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
+  const teamRows = [...(tm.teams ?? []), ...(tm.anonymous?.members > 0 ? [tm.anonymous] : [])];
+  $('teams').innerHTML = teamRows.length
+    ? teamRows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
     : `<tr><td colspan="3">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
-  $('legend').innerHTML = t('legend'); // fester Text aus TEXT, keine Daten
+  // feste Texte aus TEXT, keine Daten
+  $('legend').innerHTML = t('legend');
+  $('teams-intro').innerHTML = t('teams_intro');
+  $('map-intro').innerHTML = t('map_intro');
   renderMap(map);
   if (!$('panel-guide').hidden && window.renderGuide) window.renderGuide($('panel-guide'), lang);
   $('submit').innerHTML = ov?.submitUrl ? `<a href="${esc(ov.submitUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('submit_link'))}</a>` : '';
   $('epoch').textContent = net.epoch ?? '–';
   $('usd').textContent = fmtPrice(price.usd, 'USD');
   $('eur').textContent = fmtPrice(price.eur, 'EUR');
+  $('registered').textContent = fmtNum(map.registeredDevices);
+  $('connected').textContent = fmtNum(map.connectedDevices);
   $('active').textContent = map.waiting ? '–' : fmtNum(map.activeParticipants);
   $('demo').innerHTML = lb.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
   $('rows').innerHTML = lb.rows?.length
-    ? lb.rows.map((r) => `<tr><td class="num">${fmtNum(r.rank)}</td><td>${esc(r.name)}</td><td>${esc(r.team)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
+    ? lb.rows.map((r) => `<tr><td class="num">${fmtNum(r.rank)}</td><td>${esc(r.name)}</td><td>${esc(r.team ?? 'Anonymous')}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
     : `<tr><td colspan="4">${esc(t(lb.waiting ? 'waiting' : 'empty'))}</td></tr>`;
 }
 

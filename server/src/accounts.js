@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { now } from './db.js';
 import { publicKeyFromX, randomCode } from './crypto.js';
 import { isQubicId, looksLikeSeed, cleanText, isCountry } from './validate.js';
+import { ANONYMOUS_TEAM } from './stats.js';
 
 // Kein Konto, keine Registrierung: Die Qubic-Adresse ist das Konto (Modus "self").
 // Wer für ein Projekt oder für Qubic@home rechnet, ist über sein Gerät bekannt.
@@ -68,6 +69,8 @@ export function updateProfile(db, deviceId, body) {
   let team = body.team === undefined ? p.team : body.team === null ? null : cleanText(body.team, 3, 32);
   if (name === null && body.name !== undefined) throw new HttpError(400, 'Name: 3–24 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
   if (team === null && body.team) throw new HttpError(400, 'Team: 3–32 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
+  // „Anonymous“ ist die Gruppe aller ohne Team und kein eigenes Team
+  if (team?.toLowerCase() === ANONYMOUS_TEAM.toLowerCase()) team = null;
   // Vorhandenes Team: dessen Schreibweise übernehmen, damit aus „team x“ und „Team X“ kein zweites Team wird.
   if (team !== null && team !== p.team) {
     const existing = db.prepare('SELECT team FROM participants WHERE team = ? COLLATE NOCASE LIMIT 1').get(team);

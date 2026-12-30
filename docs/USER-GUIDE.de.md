@@ -162,7 +162,7 @@ Auf der Startseite steht unter *Aufgeteilt* die Verteilung und darunter je Miner
 
 ## Projekte ansehen und vorschlagen
 
-Die gleiche Weltkarte steht auch auf der Webseite des Servers im Tab *Weltkarte*.
+Auch die Webseite des Servers hat eine Weltkarte im Tab *Weltkarte*. Sie zeigt alle Angemeldeten, die ihr Land freigegeben haben, auch wenn sie gerade nicht rechnen. Dort erscheinen zusätzlich alle Angemeldeten ohne Team und ohne Land als „Anonymous (symbolisch)“ bei den Malediven. Das ist nicht ihr Standort. Im Tab *Teams* zählen alle ohne Team zur Gruppe „Anonymous“. Ändern kannst du das in der App unter *Einstellungen › Name, Team und Karte*, indem du ein Team oder Land einträgst. Die Kachel **Angemeldete Geräte** zeigt, wie viele Anmeldungen es insgesamt gab, auch wenn ein Gerät gerade nicht rechnet. **Gerade verbunden** zählt die Geräte, auf denen die App läuft (Kontakt in den letzten 15 Minuten). **Gerade aktiv** zählt Teilnehmer mit vom Pool bestätigten Lösungen und bleibt bei „–“, bis qubic.li diese bereitstellt.
 
 Eine bebilderte Anleitung zum Herunterladen, Installieren und Einrichten (mit Bildern und kurzen Animationen) steht auf der Webseite des Servers im Tab *Anleitung*: <https://qubic-at-home.qubic.tools/#anleitung>.
 

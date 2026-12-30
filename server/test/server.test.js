@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, kvSet } from '../src/db.js';
-import { projectSupport, mapPoints } from '../src/stats.js';
+import { projectSupport, mapPoints, teams } from '../src/stats.js';
 import { createApp } from '../src/app.js';
 import { loadProjects, loadMinerManifest } from '../src/projects.js';
 import { demoAdapter } from '../src/pool/demo.js';
@@ -541,6 +541,56 @@ test('Einstellungen: öffentlicher Schlüssel aus Datei, wenn keine Umgebungsvar
   assert.equal(loadConfig({ PROJECTS_PUBLIC_KEY_FILE: join(dir, 'fehlt.txt') }).projectsPublicKey, '');
   assert.equal(loadConfig({}).trustProxy, 'auto');
   assert.equal(loadConfig({ TRUST_PROXY: 'off' }).trustProxy, 'off');
+});
+
+test('Ohne Team und Land: Gruppe „Anonymous“, auf der Karte symbolisch Malediven, sofort nach der Anmeldung', async () => {
+  const own = openDb(':memory:');
+  kvSet(own, 'network', { epoch: 201 });
+  const srv = createServer(createApp({ db: own, cfg, pool: qubicLiAdapter(), getProjects: getLoaded }));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const old = base;
+  base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const join = async (letter) => {
+      const d = newDevice();
+      d.id = (await call('POST', '/v1/devices/register', { publicKey: d.x, mode: 'self', address: letter.repeat(60) })).body.deviceId;
+      return d;
+    };
+    const state = async () => {
+      const m = (await call('GET', '/v1/map')).body;
+      const tm = (await call('GET', '/v1/teams')).body;
+      return { devices: m.registeredDevices, map: m.anonymous, countries: m.registered, group: tm.anonymous.members, teams: tm.teams.map((x) => [x.name, x.members]) };
+    };
+    const a = await join('A');
+    const b = await join('B');
+    await join('A'); // zweites Gerät derselben Adresse: ein Gerät mehr, aber keine Person mehr
+    assert.deepEqual(await state(), { devices: 3, map: { country: 'MV', count: 2 }, countries: [], group: 2, teams: [] });
+    // Gerade verbunden: erst nach einer signierten Anfrage der App, und nicht mehr nach activeMinutes
+    const connected = async () => (await call('GET', '/v1/map')).body.connectedDevices;
+    assert.equal(await connected(), 0);
+    await call('GET', '/v1/me', undefined, a);
+    assert.equal(await connected(), 1);
+    const seen = own.prepare('SELECT last_ts FROM devices WHERE device_id = ?').get(a.id).last_ts;
+    own.prepare('UPDATE devices SET last_ts = last_ts - 1200 WHERE device_id = ?').run(a.id);
+    assert.equal(await connected(), 0);
+    own.prepare('UPDATE devices SET last_ts = ? WHERE device_id = ?').run(seen, a.id);
+    // Team eingetragen: raus aus der Gruppe. Der Name „Anonymous“ legt kein eigenes Team an.
+    await call('PUT', '/v1/me', { team: 'Team Germany' }, a);
+    assert.equal((await call('PUT', '/v1/me', { team: 'anonymous' }, b)).body.team, null);
+    assert.deepEqual(await state(), { devices: 3, map: { country: 'MV', count: 1 }, countries: [], group: 1, teams: [['Team Germany', 1]] });
+    // Nur ein Land eingetragen: weiter in der Gruppe, aber nicht mehr bei den Malediven
+    await call('PUT', '/v1/me', { showOnMap: true, country: 'AT' }, b);
+    const s = await state();
+    assert.equal(s.group, 1);
+    assert.equal(s.map.count, 0);
+    assert.deepEqual(s.countries, [{ country: 'AT', count: 1 }], 'Land sofort auf der Karte, ohne bestätigte Arbeit');
+    assert.deepEqual((await call('GET', '/v1/map')).body.countries, [], 'für die App weiter nur bestätigte Arbeit');
+    // Lösungen der Gruppe zählen nur die ohne Team
+    const add = own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) SELECT 201, alias, ?, 1 FROM devices WHERE device_id = ?');
+    add.run(5, a.id);
+    add.run(3, b.id);
+    assert.deepEqual(teams(own).anonymous, { name: 'Anonymous', members: 1, solutions: 3 });
+  } finally { base = old; srv.close(); own.close(); }
 });
 
 test('Ab Werk kein Demo-Betrieb: Hinweis statt Zahlen, alte Demo-Arbeit wird gelöscht', async () => {

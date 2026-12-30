@@ -82,7 +82,7 @@ Bewusst **nicht**: „X % CPU-Zeit“ per An/Aus-Takt (Temperaturwechsel, Hardwa
 
 - Keine Registrierung; die Qubic-Adresse ist das Konto. Nie einen Seed verarbeiten.
 - Geräteschlüssel (lokal erzeugt) sichert Team- und Namensänderungen ab. Neuer PC: Übertragungscode. Ohne alten PC: Nachweis per Kleinstüberweisung mit vorgegebener Menge an die Projektadresse.
-- Teams: Der Server stellt unter `GET /v1/teams` alle vorhandenen Teams bereit; App und Webseite bieten sie zur Auswahl bzw. Anzeige an. Gleiche Namen in anderer Groß-/Kleinschreibung werden beim Speichern auf das vorhandene Team abgebildet.
+- Teams: Der Server stellt unter `GET /v1/teams` alle vorhandenen Teams bereit; App und Webseite bieten sie zur Auswahl bzw. Anzeige an. Gleiche Namen in anderer Groß-/Kleinschreibung werden beim Speichern auf das vorhandene Team abgebildet. Teilnehmer ohne Team bilden auf der Webseite die Gruppe „Anonymous“ (eigenes Feld `anonymous`, nur ausgewertet, nie gespeichert); die App zeigt sie nicht.
 - Projektliste: Adressnachweis + Freigabe durch Prüfer; Liste signiert mit einem Schlüssel, der nicht auf dem Server liegt; App prüft die Signatur; Adressänderungen muss der Nutzer bestätigen.
 
 ## Sicherheitsregeln
@@ -91,7 +91,7 @@ Bewusst **nicht**: „X % CPU-Zeit“ per An/Aus-Takt (Temperaturwechsel, Hardwa
 2. Nur vom Pool bestätigte Arbeit zählt für Rangliste und Belohnungen.
 3. Kein unsichtbarer Modus; Mining nur nach ausdrücklicher Zustimmung.
 4. Zufallszahlen nur aus dem sicheren Zufallsgenerator des Systems.
-5. Weltkarte nur mit Zustimmung und nur pro Land (ISO-Code, z. B. `DE`): keine Stadt, keine Koordinaten; der Server gibt nur die Anzahl je Land aus. Zählt nie für Belohnungen. Frühere Stadtangaben löscht der Server beim Start.
+5. Weltkarte nur mit Zustimmung und nur pro Land (ISO-Code, z. B. `DE`): keine Stadt, keine Koordinaten; der Server gibt nur die Anzahl je Land aus. Zählt nie für Belohnungen. Frühere Stadtangaben löscht der Server beim Start. Teilnehmer ohne Team und Land erscheinen auf der Webseite nur als Summe, symbolisch bei den Malediven (`MV`) und so beschriftet.
 
 ## Lokal testen
 
