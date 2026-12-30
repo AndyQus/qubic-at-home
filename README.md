@@ -41,6 +41,12 @@ Under *Settings › Recipients* you share out the released cores. Each recipient
 - **For a project:** to the address of a project from the signed project list.
 - **Support the developer:** from 6 released cores, 1 core computes for the developer of Qubic@home by default. Setup shows this as a pre-ticked checkbox, and you can change it at any time: more cores, or 0. The app shows what percentage this currently is. Below 6 cores it is off by default.
 
+## Why the miner sometimes has no work
+
+The miner only computes when the qubic.li pool sends it tasks. In between it waits and shows 0 it/s. This is normal and not a fault of the app or your PC.
+
+**As of late December 2026** the breaks are longer than usual. According to qubic.li, meaningful mining is hardly possible with the current Qubic algorithm, because the final result is largely random. Taking part still works: work keeps coming in from time to time, and the app then resumes computing by itself. More in the [FAQ](docs/USER-GUIDE.md#faq).
+
 ## Security and trust
 
 | What | How it is protected |

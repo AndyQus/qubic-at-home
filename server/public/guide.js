@@ -192,7 +192,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <details class="g-faq"><summary>Brauche ich ein Konto bei qubic.li?</summary><p>Nein. Der Miner rechnet im Pool von qubic.li, und qubic.li zahlt direkt an deine Qubic-Adresse aus. Ein Konto ist freiwillig.</p></details>
         <details class="g-faq"><summary>Wo bekomme ich eine Qubic-Adresse?</summary><p>Mit einer Qubic-Wallet. Die Wallet zeigt dir deine öffentliche ID (60 Großbuchstaben). Nur diese ID trägst du in Qubic@home ein, niemals den Seed.</p></details>
         <details class="g-faq"><summary>Mein Computer wird nicht unterstützt</summary><p>Der Prozessor muss AVX2 beherrschen. Du kannst die Einrichtung trotzdem abschließen und von diesem PC aus andere Rechner oder Server steuern.</p></details>
-        <details class="g-faq"><summary>Steht die Leistung oft bei 0?</summary><p>Das ist normal. Der Pool verteilt die Arbeit in Schüben, dazwischen wartet der Miner, ohne Strom zu verbrauchen.</p></details>
+        <details class="g-faq"><summary>Steht die Leistung oft bei 0?</summary><p>Das ist normal. Der Pool verteilt die Arbeit in Schüben, dazwischen wartet der Miner, ohne Strom zu verbrauchen. Stand Ende Dezember 2026 sind die Pausen länger als sonst: Laut qubic.li lässt sich mit dem aktuellen Qubic-Algorithmus kaum sinnvoll minen, weil das Endergebnis weitgehend vom Zufall abhängt. Es kommt aber immer wieder Arbeit, und dein PC rechnet dann von selbst weiter.</p></details>
         <p>Mehr Antworten im <a href="${HANDBOOK.de}" target="_blank" rel="noopener">Benutzerhandbuch</a>.</p>`)
       + S('remove', `
         <div class="g-cols">
@@ -320,7 +320,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <details class="g-faq"><summary>Do I need a qubic.li account?</summary><p>No. The miner computes in the qubic.li pool, and qubic.li pays directly to your Qubic address. An account is optional.</p></details>
         <details class="g-faq"><summary>Where do I get a Qubic address?</summary><p>With a Qubic wallet. The wallet shows your public ID (60 capital letters). Only enter this ID in Qubic@home, never the seed.</p></details>
         <details class="g-faq"><summary>My computer is not supported</summary><p>The processor must support AVX2. You can still finish the setup and control other computers or servers from this PC.</p></details>
-        <details class="g-faq"><summary>Performance is often at 0?</summary><p>That is normal. The pool hands out work in bursts; in between the miner waits without using power.</p></details>
+        <details class="g-faq"><summary>Performance is often at 0?</summary><p>That is normal. The pool hands out work in bursts; in between the miner waits without using power. As of late December 2026 the breaks are longer than usual: according to qubic.li, meaningful mining is hardly possible with the current Qubic algorithm, because the final result is largely random. Work still keeps coming in from time to time, and your PC then resumes computing by itself.</p></details>
         <p>More answers in the <a href="${HANDBOOK.en}" target="_blank" rel="noopener">user guide</a>.</p>`)
       + S('remove', `
         <div class="g-cols">

@@ -41,6 +41,12 @@ Unter *Einstellungen › Für wen* verteilst du die freigegebenen Kerne. Jeder E
 - **Für ein Projekt:** an die Adresse eines Projekts aus der signierten Projektliste.
 - **Entwickler unterstützen:** Ab 6 freigegebenen Kernen rechnet ab Werk 1 Kern für den Entwickler von Qubic@home. Das steht bei der Einrichtung als vorausgewählter Haken da und lässt sich jederzeit ändern: mehr Kerne, oder 0. Die App zeigt, wie viel Prozent das gerade ausmacht. Unter 6 Kernen ist er ab Werk aus.
 
+## Warum der Miner manchmal keine Arbeit hat
+
+Der Miner rechnet nur, wenn der Pool qubic.li ihm Aufgaben schickt. Dazwischen wartet er und zeigt 0 it/s. Das ist normal und kein Fehler der App oder deines PCs.
+
+**Stand Ende Dezember 2026** sind die Pausen länger als sonst. Laut qubic.li lässt sich mit dem aktuellen Qubic-Algorithmus kaum sinnvoll minen, weil das Endergebnis weitgehend vom Zufall abhängt. Mitmachen funktioniert trotzdem: Es kommt immer wieder Arbeit, und die App rechnet dann von selbst weiter. Mehr dazu in den [häufigen Fragen](docs/USER-GUIDE.de.md#häufige-fragen).
+
 ## Sicherheit und Vertrauen
 
 | Was | Wie es geschützt ist |
