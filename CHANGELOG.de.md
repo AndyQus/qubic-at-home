@@ -4,17 +4,9 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
-## [Unveröffentlicht]
+## [0.0.3] – 2026-12-30
 
-- **Lizenz:** Der Quellcode steht jetzt unter der GNU General Public License v3.0 (`LICENSE`).
-
-## [0.0.2] – 2026-12-30
-
-- **Qubic Core-Entwicklerteam unterstützen.** Die öffentliche Qubic-ID des Teams steht jetzt in der signierten Projektliste, das Projekt (Kürzel `CORE`) ist damit in der App als Empfänger wählbar. Die App lädt die Liste vom Server, ein App-Update ist dafür nicht nötig.
-
-## [0.0.1] – 2026-12-27
-
-Erste öffentliche Version **0.0.1**.
+Erste öffentliche Version **0.0.3**.
 
 - **Computer-App für Windows und Linux.** Holt den offiziellen Miner (qli-Client von qubic.li) selbst, prüft Signatur (Ed25519) und SHA-256-Prüfsumme und rechnet mit den freigegebenen Kernen: ab Werk die Hälfte der logischen Prozessoren, immer; wahlweise nur, wenn der PC nicht benutzt wird, oder nach Zeitplan. Die Grafikkarte kann mitrechnen.
 - **Für wen.** Für mich (eigene Qubic-Adresse), für ein Projekt aus der signierten Projektliste, bis zu 2 weitere Empfänger mit fester Kernzahl und ab 6 freigegebenen Kernen 1 Kern für den Entwickler (bei der Einrichtung angezeigt, einstellbar, auch 0). Jeder Empfänger hat einen eigenen Miner.
@@ -30,3 +22,6 @@ Erste öffentliche Version **0.0.1**.
 - **Neue qli-Client-Versionen automatisch.** Der Server gibt eine neue Version aus den offiziellen qli-Releases bei GitHub direkt an die Apps weiter (mit den Prüfsummen von GitHub, ohne Freigabe von Hand, Schalter `MINER_AUTO`); mittwochs um den Epochenwechsel (11:50–13:00 UTC) prüfen Apps und Server alle 2 Minuten. Die Startseite zeigt **Neuer qli-Client …** neben dem Hinweis auf eine neue App-Version.
 - Oberfläche und Dokumentation auf Deutsch und Englisch.
 - Beta-Version: Abzeichen **Beta** neben der Versionsnummer; *Einstellungen › Info* und die Server-Webseite zeigen einen Haftungsausschluss mit allen Datenquellen.
+- **Rangliste und Weltkarte** zeigen nur Lösungen, die der Pool bestätigt hat. Bis qubic.li sie je Gerät bereitstellt, steht dort ein Hinweis statt Zahlen.
+- **Projekte zum Start:** *Qubic Core Team* (`CORE`) und *Qubic Church* (`CHURC`).
+- **Lizenz:** Der Quellcode steht unter der GNU General Public License v3.0 (`LICENSE`).

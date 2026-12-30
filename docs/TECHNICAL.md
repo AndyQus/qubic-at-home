@@ -96,7 +96,7 @@ Deliberately **not**: "X % CPU time" via on/off cycling (temperature swings, har
 ## Local testing
 
 1. Start qli client on Windows with own address.
-2. In the `server/` folder: `docker compose up -d --build` (Docker Desktop), then open <http://localhost:8080>. Without settings it runs with demo data for the leaderboard.
+2. In the `server/` folder: `docker compose up -d --build` (Docker Desktop), then open <http://localhost:8080>. For invented sample numbers in the leaderboard set `POOL_ADAPTER=demo` in `server/.env`.
 3. Public: image `andyqus/qubic-at-home` from Docker Hub at qubic-at-home.qubic.tools, with `server/docker-compose.hub.yml` (see [server/README.md](../server/README.md), "Publishing on Docker Hub").
 
 Starting instance size (estimate): 2 vCPU, 4 GB RAM, 40 GB SSD, HTTPS, daily backup.

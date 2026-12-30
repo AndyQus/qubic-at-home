@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn fixed_short_from_project_list_wins() {
-        assert_eq!(project_short(Some("CORE"), "Qubic Core-Entwicklerteam", &[]), "CORE");
+        assert_eq!(project_short(Some("CORE"), "Qubic Core Team", &[]), "CORE");
         assert_eq!(project_short(Some("CHURC"), "Qubic Church", &["CORE".into()]), "CHURC");
         // ohne, ungültig, reserviert oder schon vergeben: aus dem Namen
         assert_eq!(project_short(None, "Qubic Church", &[]), "QUBIC");

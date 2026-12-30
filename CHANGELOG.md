@@ -4,17 +4,9 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
-## [Unreleased]
+## [0.0.3] – 2026-12-30
 
-- **License:** the source code is now under the GNU General Public License v3.0 (`LICENSE`).
-
-## [0.0.2] – 2026-12-30
-
-- **Support the Qubic core developer team.** The team's public Qubic ID is now in the signed project list, so the project (short code `CORE`) can be chosen as a recipient in the app. The app loads the list from the server, no app update needed.
-
-## [0.0.1] – 2026-12-27
-
-First public version **0.0.1**.
+First public version **0.0.3**.
 
 - **Desktop app for Windows and Linux.** Downloads the official miner (qli-Client by qubic.li) by itself, checks its signature (Ed25519) and SHA-256 checksum, and computes with the released cores: by default half of the logical processors, always; optionally only while the PC is not in use, or on a schedule. The graphics card can compute as well.
 - **Recipients.** For me (your own Qubic address), for a project from the signed project list, up to 2 further recipients with a fixed number of cores, and 1 core for the developer from 6 released cores (shown during setup, adjustable, can be set to 0). Each recipient has its own miner.
@@ -30,3 +22,6 @@ First public version **0.0.1**.
 - **New qli client versions automatically.** The server passes a new version from the official qli releases on GitHub straight to the apps (with GitHub's checksums, no manual release, switch `MINER_AUTO`); on Wednesdays around the epoch change (11:50–13:00 UTC) apps and server check every 2 minutes. The home page shows **New qli client …** next to the notice for a new app version.
 - Interface and documentation in English and German.
 - Beta version: a **Beta** badge next to the version number; *Settings › Info* and the server web page show a disclaimer with all data sources.
+- **Leaderboard and world map** only show solutions confirmed by the pool. Until qubic.li provides them per device, a note is shown there instead of numbers.
+- **Projects at launch:** *Qubic Core Team* (`CORE`) and *Qubic Church* (`CHURC`).
+- **License:** the source code is under the GNU General Public License v3.0 (`LICENSE`).

@@ -15,7 +15,7 @@ Dann im Browser öffnen: <http://localhost:8080>
 
 Stoppen: `docker compose down` · Logs ansehen: `docker compose logs -f`
 
-Ohne weitere Einstellungen läuft der Server mit **Demo-Daten** (Pool-Adapter `demo`). Rangliste und Karte zeigen dann erfundene Zahlen und sind als „Demo“ gekennzeichnet. Netzwerk- und Kursdaten sind echt.
+Ab Werk nutzt der Server den Pool-Adapter `qubicli`: Rangliste und Karte zeigen nur Lösungen, die der Pool bestätigt hat. qubic.li stellt sie noch nicht je Gerät bereit, deshalb steht dort ein Hinweis statt Zahlen. Zum Testen erzeugt `POOL_ADAPTER=demo` erfundene Zahlen, gekennzeichnet als „Demo“. Netzwerk- und Kursdaten sind immer echt.
 
 ## Veröffentlichung auf Docker Hub (qubic-at-home.qubic.tools)
 
@@ -55,7 +55,7 @@ Die Apps nutzen ab Werk `https://qubic-at-home.qubic.tools` (eingebaut; `AH_SERV
 
 | Variable | Bedeutung |
 | --- | --- |
-| `POOL_ADAPTER` | `demo` (Test) oder `qubicli` (sobald die Schnittstelle von qubic.li bekannt ist) |
+| `POOL_ADAPTER` | `qubicli` (Standard): nur bestätigte Lösungen; bis qubic.li eine Schnittstelle bietet, meldet die API `waiting: true`, und beim Start wird Arbeit aus dem Demo-Betrieb gelöscht. `demo`: erfundene Zahlen, nur zum Testen |
 | `PROJECTS_PUBLIC_KEY` | Öffentlicher Schlüssel der Projektliste. Leer: wird aus `config/signing-pubkey.txt` gelesen (im Image: `/config/signing-pubkey.txt`) |
 | `TRUST_PROXY` | `auto` (Standard): Hinter einem Reverse Proxy nutzt die Begrenzung die Adresse aus `X-Forwarded-For`, aber nur bei Verbindungen aus einem privaten Netz. `off`: immer die Adresse der Verbindung |
 | `MAP_HOURS` | Zeitraum der Weltkarte in Stunden (Standard 24): Wer darin bestätigte Arbeit geliefert hat, zählt für sein Land |

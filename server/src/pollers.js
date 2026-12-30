@@ -70,6 +70,13 @@ export async function pollMinerRelease(db, fetchFn = fetch) {
   return { release, isNew: old?.version !== release.version };
 }
 
+// Solange der Adapter noch gar keine Daten liefern kann (ready: false), kann gespeicherte Arbeit nur aus dem
+// Demo-Betrieb stammen, ist also erfunden. Sie wird beim Start gelöscht und erscheint nie als bestätigt.
+export function dropDemoWork(db, pool) {
+  if (pool.ready !== false) return 0;
+  return Number(db.prepare('DELETE FROM work').run().changes);
+}
+
 export async function pollWork(db, pool) {
   const network = kvGet(db, 'network')?.value;
   if (!network) return 0;

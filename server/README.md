@@ -15,7 +15,7 @@ Then open in your browser: <http://localhost:8080>
 
 Stop: `docker compose down` · View logs: `docker compose logs -f`
 
-Without further configuration the server runs with **demo data** (pool adapter `demo`). The leaderboard and map then show invented numbers and are labelled "Demo". Network and price data are real.
+By default the server uses the pool adapter `qubicli`: the leaderboard and map only show solutions confirmed by the pool. qubic.li does not provide them per device yet, so a note is shown instead of numbers. For testing, `POOL_ADAPTER=demo` generates invented numbers, labelled "Demo". Network and price data are always real.
 
 ## Publishing on Docker Hub (qubic-at-home.qubic.tools)
 
@@ -55,7 +55,7 @@ Copy `.env.example` to `.env` and adjust. Important:
 
 | Variable | Meaning |
 | --- | --- |
-| `POOL_ADAPTER` | `demo` (testing) or `qubicli` (once the qubic.li interface is known) |
+| `POOL_ADAPTER` | `qubicli` (default): confirmed solutions only; until qubic.li provides an interface the API reports `waiting: true`, and work left over from demo mode is deleted at startup. `demo`: invented numbers, for testing only |
 | `PROJECTS_PUBLIC_KEY` | Public key for the project list. If empty, it is read from `config/signing-pubkey.txt` (in the image: `/config/signing-pubkey.txt`) |
 | `TRUST_PROXY` | `auto` (default): behind a reverse proxy, the rate limit uses the address from `X-Forwarded-For`, but only for connections from a private network. `off`: always the connection address |
 | `MAP_HOURS` | World-map time window in hours (default 24): anyone who delivered confirmed work in that window counts for their country |

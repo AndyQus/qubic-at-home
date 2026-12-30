@@ -10,6 +10,9 @@ import { projectSupport, mapPoints } from '../src/stats.js';
 import { createApp } from '../src/app.js';
 import { loadProjects, loadMinerManifest } from '../src/projects.js';
 import { demoAdapter } from '../src/pool/demo.js';
+import { qubicLiAdapter } from '../src/pool/qubicli.js';
+import { loadConfig } from '../src/config.js';
+import { dropDemoWork } from '../src/pollers.js';
 import { pollWork, pollNetwork, pollPrice, pollFx, pollTask, pollMinerRelease } from '../src/pollers.js';
 import { compareVersions, notesFor, isMandatory, checkIntervalSeconds, releaseFiles, autoManifest } from '../src/minerRelease.js';
 import { requestMessage } from '../src/crypto.js';
@@ -538,4 +541,22 @@ test('Einstellungen: öffentlicher Schlüssel aus Datei, wenn keine Umgebungsvar
   assert.equal(loadConfig({ PROJECTS_PUBLIC_KEY_FILE: join(dir, 'fehlt.txt') }).projectsPublicKey, '');
   assert.equal(loadConfig({}).trustProxy, 'auto');
   assert.equal(loadConfig({ TRUST_PROXY: 'off' }).trustProxy, 'off');
+});
+
+test('Ab Werk kein Demo-Betrieb: Hinweis statt Zahlen, alte Demo-Arbeit wird gelöscht', async () => {
+  assert.equal(loadConfig({}).poolAdapter, 'qubicli');
+  const own = openDb(':memory:');
+  own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) VALUES (1, ?, 5, 1)').run('x');
+  assert.equal(dropDemoWork(own, demoAdapter()), 0, 'Demo-Betrieb behält seine Zahlen');
+  assert.equal(dropDemoWork(own, { name: 'spaeter', demo: false }), 0, 'Ein Adapter mit echten Daten löscht nie');
+  assert.equal(dropDemoWork(own, qubicLiAdapter()), 1);
+  const srv = createServer(createApp({ db: own, cfg, pool: qubicLiAdapter(), getProjects: getLoaded }));
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    for (const p of ['/health', '/v1/leaderboard', '/v1/teams', '/v1/map']) {
+      const b = await (await fetch(`http://127.0.0.1:${srv.address().port}${p}`)).json();
+      assert.equal(b.waiting, true, p);
+      assert.equal(b.demo, false, p);
+    }
+  } finally { srv.close(); own.close(); }
 });

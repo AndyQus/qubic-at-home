@@ -14,8 +14,9 @@ services:
       # Nur der Reverse Proxy auf demselben Host soll den Port erreichen.
       - "127.0.0.1:8080:8080"
     environment:
-      # Pool-Adapter: "demo" zeigt erfundene, als "Demo" gekennzeichnete Zahlen in Rangliste und Karte.
-      - POOL_ADAPTER=${POOL_ADAPTER:-demo}
+      # Pool-Adapter: "qubicli" zeigt nur bestätigte Lösungen (bis qubic.li sie bereitstellt: ein Hinweis statt Zahlen).
+      # "demo" erfindet Zahlen und ist nur zum Testen gedacht.
+      - POOL_ADAPTER=${POOL_ADAPTER:-qubicli}
       # Link für Projektvorschläge der Community (leer = kein Link auf der Webseite)
       - PROJECT_SUBMIT_URL=${PROJECT_SUBMIT_URL:-}
     volumes:

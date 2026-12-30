@@ -19,7 +19,7 @@ export function loadConfig(env = process.env) {
     rpcUrl: (env.QUBIC_RPC_URL || 'https://rpc.qubic.org').replace(/\/$/, ''),
     priceUrl: (env.PRICE_URL || 'https://report.qubic.tools').replace(/\/$/, ''),
     ecbUrl: env.ECB_URL || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
-    poolAdapter: env.POOL_ADAPTER || 'demo',
+    poolAdapter: env.POOL_ADAPTER || 'qubicli',
     projectsFile: env.PROJECTS_FILE || '/config/projects.json',
     minerFile: env.MINER_FILE || '/config/miner.json',
     pendingProjectsFile: env.PENDING_PROJECTS_FILE || '/config/projects-pending.json',

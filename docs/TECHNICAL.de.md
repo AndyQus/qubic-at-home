@@ -96,7 +96,7 @@ Bewusst **nicht**: „X % CPU-Zeit“ per An/Aus-Takt (Temperaturwechsel, Hardwa
 ## Lokal testen
 
 1. qli-Client unter Windows mit eigener Adresse starten.
-2. Im Ordner `server/`: `docker compose up -d --build` (Docker Desktop), dann <http://localhost:8080> öffnen. Ohne Einstellungen läuft er mit Demo-Daten für die Rangliste.
+2. Im Ordner `server/`: `docker compose up -d --build` (Docker Desktop), dann <http://localhost:8080> öffnen. Für erfundene Beispielzahlen in der Rangliste `POOL_ADAPTER=demo` in `server/.env` setzen.
 3. Öffentlich: Image `andyqus/qubic-at-home` von Docker Hub unter qubic-at-home.qubic.tools, mit `server/docker-compose.hub.yml` (siehe [server/README.de.md](../server/README.de.md), „Veröffentlichung auf Docker Hub“).
 
 Startgröße der Instanz (Schätzung): 2 vCPU, 4 GB RAM, 40 GB SSD, HTTPS, tägliche Sicherung.

@@ -40,8 +40,8 @@
   .legend code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #E6EDF5; background: #0E131C; border: 1px solid #243044; border-radius: 6px; padding: 1px 6px; }
   .pending { display: inline-block; color: #9FB3C8; border: 1px dashed #4A6285; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .muted { color: #9FB3C8; font-size: 12px; }
-  .tabs { display: flex; gap: 4px; margin: 28px 0 16px; border-bottom: 1px solid #243044; overflow-x: auto; scrollbar-width: thin; }
-  .tabs button { flex: none; background: none; border: none; border-bottom: 2px solid transparent; color: #9FB3C8; padding: 10px 16px; margin-bottom: -1px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; margin: 28px 0 16px; box-shadow: inset 0 -1px #243044; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; } /* Linie als Schatten: Ein überstehender Rand der Reiter gäbe einen senkrechten Rollbalken */
+  .tabs button { flex: none; background: none; border: none; border-bottom: 2px solid transparent; color: #9FB3C8; padding: 10px 16px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; }
   .tabs button:hover { color: #E6EDF5; }
   .tabs button[aria-selected="true"] { color: #E6EDF5; border-bottom-color: #7FB2FF; }
   [role="tabpanel"] > p:first-child { margin-top: 0; }
@@ -170,7 +170,7 @@ const TEXT = {
         active: 'Gerade aktiv', leaderboard: 'Rangliste', rank: 'Platz', name: 'Name', team: 'Team', solutions: 'Bestätigte Lösungen',
         teams: 'Teams', teams_intro: 'Alle Teams, die es schon gibt. In der App kannst du einem davon beitreten oder ein eigenes anlegen.',
         members: 'Mitglieder', solutions_epoch: 'Bestätigte Lösungen (Epoche)', no_teams: 'Noch keine Teams',
-        empty: 'Noch keine Daten', demo: 'Demo-Daten (Pool-Adapter „demo“)',
+        empty: 'Noch keine Daten', waiting: 'Daten folgen, sobald qubic.li bestätigte Lösungen je Gerät bereitstellt.', demo: 'Demo-Daten (Pool-Adapter „demo“)',
         projects: 'Projekte', projects_intro: 'Für diese Projekte kann dein Computer in der App rechnen. Die Belohnung geht direkt an die angegebene Qubic-Adresse.',
         no_projects: 'Noch keine Projekte.', address: 'Öffentliche Qubic-ID', copy: 'Kopieren', copied: 'Kopiert',
         pending: 'Adresse folgt – noch nicht in der App wählbar', supporters: 'Angemeldete Geräte', supporters_active: 'Rechnen gerade',
@@ -190,7 +190,7 @@ const TEXT = {
         active: 'Active now', leaderboard: 'Leaderboard', rank: 'Rank', name: 'Name', team: 'Team', solutions: 'Confirmed solutions',
         teams: 'Teams', teams_intro: 'All teams that already exist. In the app you can join one of them or create your own.',
         members: 'Members', solutions_epoch: 'Confirmed solutions (epoch)', no_teams: 'No teams yet',
-        empty: 'No data yet', demo: 'Demo data (pool adapter "demo")',
+        empty: 'No data yet', waiting: 'Data will follow once qubic.li provides confirmed solutions per device.', demo: 'Demo data (pool adapter "demo")',
         projects: 'Projects', projects_intro: 'Your computer can work for these projects in the app. Rewards go directly to the Qubic address shown.',
         no_projects: 'No projects yet.', address: 'Public Qubic ID', copy: 'Copy', copied: 'Copied',
         pending: 'Address coming soon – not yet selectable in the app', supporters: 'Registered devices', supporters_active: 'Mining right now',
@@ -236,7 +236,7 @@ function renderProjects(ov) {
       const sp = p.supporters ?? { devices: 0, active: 0 };
       const support = `<div class="stats num" style="margin:0 0 12px">
             <div><div class="label">${esc(t('supporters'))}</div><b>${esc(fmtNum(sp.devices))}</b></div>
-            <div><div class="label">${esc(t('supporters_active'))}</div><b>${esc(fmtNum(sp.active))}</b></div>
+            <div><div class="label">${esc(t('supporters_active'))}</div><b>${esc(last?.map?.waiting ? '–' : fmtNum(sp.active))}</b></div>
           </div>`;
       body = support + `<div class="addr"><span class="muted">${esc(t('address'))}</span><code>${esc(p.address)}</code>
           <button type="button" data-copy="${esc(p.address)}">${esc(t('copy'))}</button></div>`;
@@ -261,7 +261,7 @@ function renderMap(map) {
   const list = map.countries ?? [];
   $('countries').innerHTML = list.length
     ? list.map((c) => `<tr><td>${esc(countryName(c.country))}</td><td class="num">${fmtNum(c.count)}</td></tr>`).join('')
-    : `<tr><td colspan="2">${esc(t('no_countries'))}</td></tr>`;
+    : `<tr><td colspan="2">${esc(t(map.waiting ? 'waiting' : 'no_countries'))}</td></tr>`;
   $('worldmap').setAttribute('aria-label', t('map_label'));
   // Nur neu zeichnen, wenn sich Zahlen oder Sprache geändert haben (sonst verschwindet ein offener Tooltip).
   const key = lang + JSON.stringify(list);
@@ -293,11 +293,11 @@ function render() {
   $('epoch').textContent = net.epoch ?? '–';
   $('usd').textContent = fmtPrice(price.usd, 'USD');
   $('eur').textContent = fmtPrice(price.eur, 'EUR');
-  $('active').textContent = fmtNum(map.activeParticipants);
+  $('active').textContent = map.waiting ? '–' : fmtNum(map.activeParticipants);
   $('demo').innerHTML = lb.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
   $('rows').innerHTML = lb.rows?.length
     ? lb.rows.map((r) => `<tr><td class="num">${fmtNum(r.rank)}</td><td>${esc(r.name)}</td><td>${esc(r.team)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
-    : `<tr><td colspan="4">${esc(t('empty'))}</td></tr>`;
+    : `<tr><td colspan="4">${esc(t(lb.waiting ? 'waiting' : 'empty'))}</td></tr>`;
 }
 
 async function load() {

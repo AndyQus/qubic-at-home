@@ -102,9 +102,10 @@ function authenticate(db, req, path, raw) {
 export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: false, reason: 'Kein Miner-Verzeichnis' }), getPending = () => [] }) {
   const allowWrite = rateLimiter();
   const demo = pool.demo === true;
+  const waiting = pool.ready === false; // Der Pool stellt noch keine bestätigten Lösungen bereit
 
   const routes = {
-    'GET /health': () => ({ ok: true, pool: pool.name, demo }),
+    'GET /health': () => ({ ok: true, pool: pool.name, demo, waiting }),
     'GET /v1/network': () => {
       const n = kvGet(db, 'network');
       return n ? { ...n.value, updatedAt: n.updatedAt, stale: now() - n.updatedAt > 5 * cfg.pollSeconds } : { unavailable: true };
@@ -119,11 +120,11 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
       return priceAt(db, t) ?? { unavailable: true, hint: 'Für diesen Zeitpunkt liegt keine eigene Messung vor' };
     },
     'GET /v1/leaderboard': (q) => ({
-      demo,
+      demo, waiting,
       ...leaderboard(db, { by: q.get('by') === 'team' ? 'team' : 'person', epoch: q.has('epoch') ? Number(q.get('epoch')) : undefined, limit: q.get('limit') }),
     }),
-    'GET /v1/teams': () => ({ demo, ...teams(db) }),
-    'GET /v1/map': () => ({ demo, ...mapPoints(db, cfg.activeMinutes, cfg.mapHours) }),
+    'GET /v1/teams': () => ({ demo, waiting, ...teams(db) }),
+    'GET /v1/map': () => ({ demo, waiting, ...mapPoints(db, cfg.activeMinutes, cfg.mapHours) }),
     'GET /v1/task': () => {
       const t = kvGet(db, 'task');
       return t ? { ...t.value, updatedAt: t.updatedAt } : { unavailable: true };

@@ -626,11 +626,11 @@ async function loadMap() {
   try {
     const [map, net] = await Promise.all([invoke('server_get', { path: '/v1/map' }), invoke('server_get', { path: '/v1/network' })]);
     $('demo-map').hidden = !map.demo;
-    $('m-active').textContent = fmtNum(map.activeParticipants);
+    $('m-active').textContent = map.waiting ? '–' : fmtNum(map.activeParticipants);
     $('m-network').textContent = fmtNum(net.activeAddresses);
     const tb = $('m-countries'); tb.replaceChildren();
     const list = map.countries || [];
-    if (!list.length) tb.appendChild(row([[t('map.no_countries')]]));
+    if (!list.length) tb.appendChild(row([[t(map.waiting ? 'pool.waiting' : 'map.no_countries')]]));
     for (const c of list) tb.appendChild(row([[countryName(c.country)], [fmtNum(c.count), 1]]));
     drawWorldMap($('worldmap'), Object.fromEntries(list.map((c) => [c.country, c.count])), countryName,
       (n) => `${fmtNum(n)} ${t(n === 1 ? 'map.tip_one' : 'map.tip_other')}`);
@@ -648,7 +648,7 @@ document.querySelectorAll('.tab[data-by]').forEach((b) => b.addEventListener('cl
 function teamRanking(tm) {
   const rows = [...(tm.teams || [])].sort((a, b) => b.solutions - a.solutions || b.members - a.members);
   let place = 0;
-  return { demo: tm.demo, epoch: tm.epoch, rows: rows.map((r) => ({ ...r, rank: r.solutions > 0 ? ++place : '–' })) };
+  return { demo: tm.demo, waiting: tm.waiting, epoch: tm.epoch, rows: rows.map((r) => ({ ...r, rank: r.solutions > 0 ? ++place : '–' })) };
 }
 async function loadRanking() {
   const head = $('r-head'); const body = $('r-body');
@@ -666,7 +666,7 @@ async function loadRanking() {
     $('r-epoch').textContent = lb.epoch != null ? `${t('start.epoch')} ${lb.epoch}` : '';
     // Demo-Adapter des Servers: erfundene Zahlen nicht zeigen, sie sähen sonst wie echte aus.
     if (lb.demo) { body.appendChild(row([[t('rank.demo_note')], [''], [''], ['']])); return; }
-    if (!lb.rows?.length) { body.appendChild(row([[t('rank.empty')], [''], [''], ['']])); return; }
+    if (!lb.rows?.length) { body.appendChild(row([[t(lb.waiting ? 'pool.waiting' : 'rank.empty')], [''], [''], ['']])); return; }
     for (const r of lb.rows) {
       body.appendChild(rankBy === 'team'
         ? row([[String(r.rank)], [r.name], [fmtNum(r.members), 1], [fmtNum(r.solutions), 1]])

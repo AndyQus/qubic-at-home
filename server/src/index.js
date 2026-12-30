@@ -4,11 +4,13 @@ import { openDb } from './db.js';
 import { createPoolAdapter } from './pool/index.js';
 import { loadProjects, loadMinerManifest, loadPendingProjects } from './projects.js';
 import { createApp } from './app.js';
-import { startPollers } from './pollers.js';
+import { startPollers, dropDemoWork } from './pollers.js';
 
 const cfg = loadConfig();
 const db = openDb(cfg.dbPath);
 const pool = createPoolAdapter(cfg.poolAdapter);
+const dropped = dropDemoWork(db, pool);
+if (dropped) console.log(`[pool] ${dropped} erfundene Einträge aus dem Demo-Betrieb gelöscht.`);
 
 // Projektliste: beim Start und danach jede Minute neu laden (falls ersetzt).
 // Projektliste und Miner-Verzeichnis: beim Start und danach jede Minute neu laden.
