@@ -76,6 +76,8 @@ function migrate(db) {
   // Leistung, die die App selbst meldet (it/s, Kerne und Grafikkarte zusammen), und wann. Nur der letzte Wert.
   const dev = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
   if (!dev.includes('rate_its')) db.exec('ALTER TABLE devices ADD COLUMN rate_its REAL; ALTER TABLE devices ADD COLUMN rate_at INTEGER');
+  // Letzte Meldung über 0 it/s: „rechnet gerade“ soll zwischen zwei Arbeitsschüben des Pools nicht flackern
+  if (!dev.includes('busy_at')) db.exec('ALTER TABLE devices ADD COLUMN busy_at INTEGER');
   db.exec('UPDATE participants SET name = NULL WHERE name IS NOT NULL');
   db.exec('UPDATE participants SET city = NULL, lat = NULL, lon = NULL WHERE city IS NOT NULL OR lat IS NOT NULL OR lon IS NOT NULL');
 }

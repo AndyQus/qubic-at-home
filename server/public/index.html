@@ -130,10 +130,10 @@
   <p><span data-i18n="running"></span> <span id="version" class="muted"></span> <span id="demo"></span> <span id="miner" class="muted"></span></p>
   <div class="grid">
     <div class="card"><div class="label" data-i18n="epoch"></div><div class="value num" id="epoch">–</div></div>
+    <div class="card"><div class="label" data-i18n="computing"></div><div class="value num" id="computing">–</div></div>
     <div class="card"><div class="label" data-i18n="total_rate"></div><div class="value num" id="total-rate">–</div></div>
     <div class="card"><div class="label" data-i18n="registered"></div><div class="value num" id="registered">–</div></div>
     <div class="card"><div class="label" data-i18n="connected"></div><div class="value num" id="connected">–</div></div>
-    <div class="card" id="active-card" hidden><div class="label" data-i18n="active"></div><div class="value num" id="active">–</div></div>
   </div>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" data-tab="teams" data-i18n="teams"></button>
@@ -151,6 +151,7 @@
   <p data-i18n="projects_intro"></p>
   <p class="muted legend" id="legend"></p>
   <div class="projects" id="projects"></div>
+  <p class="muted" data-i18n="live_note" style="margin:8px 0 0"></p>
   <div class="card" style="margin-top:12px">
     <div class="label" data-i18n="submit_title"></div>
     <p style="margin:6px 0 0;font-size:14px;line-height:1.5"><span data-i18n="submit_text"></span> <span id="submit"></span></p>
@@ -171,14 +172,15 @@
 <script>
 const TEXT = {
   de: { title: 'Qubic@home – Server', running: 'Server läuft.', version: 'Version', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
-        registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', active: 'Gerade aktiv', rank: 'Platz', team: 'Team',
+        registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', computing: 'Rechnen gerade', rank: 'Platz', team: 'Team',
         teams: 'Teams', teams_intro: '<b>So erscheint dein Team hier:</b> Öffne in der App die <b>Einstellungen</b> und dort den Reiter mit <b>Team und Karte</b>, wähle bei <b>Team</b> ein vorhandenes aus oder <b>Eigenes Team anlegen …</b> und klicke auf <b>Speichern</b>. Solange du kein Team eingetragen hast, zählst du zur Gruppe „Anonymous“.',
         rate_note: 'Leistung: aktuelle Summe des Teams, gemeldet von den Apps ab Version 0.0.5. Namen von Personen speichert und zeigt der Server nicht. Rechnet in einem Team nur eine Person, ist die Summe ihre Leistung.',
         members: 'Mitglieder', solutions_epoch: 'Bestätigte Lösungen (Epoche)', no_teams: 'Noch keine Teams',
         waiting: 'Bestätigte Lösungen und Plätze folgen, sobald qubic.li sie je Gerät bereitstellt.', demo: 'Demo-Daten (Pool-Adapter „demo“)',
         projects: 'Projekte', projects_intro: 'Für diese Projekte kann dein Computer in der App rechnen. Die Belohnung geht direkt an die angegebene Qubic-Adresse.',
         no_projects: 'Noch keine Projekte.', address: 'Öffentliche Qubic-ID', copy: 'Kopieren', copied: 'Kopiert',
-        pending: 'Adresse folgt – noch nicht in der App wählbar', supporters: 'Angemeldete Geräte', supporters_active: 'Rechnen gerade',
+        pending: 'Adresse folgt – noch nicht in der App wählbar',
+        live_note: 'Live aus den Meldungen der Apps, auch ohne bestätigte Lösung. „Rechnen gerade“: Leistung über 0 in den letzten 5 Minuten. Rechnende Geräte und Leistung melden die Apps ab Version 0.0.5; bis dahin steht dort „–“. Gezählt werden Geräte, die das Projekt als Hauptempfänger gewählt haben, mit ihrer gesamten Leistung.',
         website: 'Webseite',
         short_title: 'Kürzel im Protokoll der App',
         legend: 'Im Protokoll der App endet jede Zeile mit Teil und Empfänger, z. B. <code>| CPU·CORE</code>. Dabei steht <code>ICH</code> für dich selbst, <code>ENT</code> für den Entwickler und das grüne Kürzel am Projektnamen für das Projekt (in der englischen App <code>YOU</code> und <code>DEV</code>).',
@@ -194,14 +196,15 @@ const TEXT = {
         miner: 'qli-Client', miner_new: 'neue Version bei qli', miner_mandatory: 'Pflicht-Update', miner_pending: 'noch nicht freigegeben',
         disc_label: 'Haftungsausschluss:', disc_text: 'Qubic@home ist eine Beta-Version und ein unabhängiges Community-Projekt, kein offizielles Produkt von Qubic oder qubic.li. Netzwerkdaten stammen von rpc.qubic.org, Kurse und die aktuelle Aufgabe des Netzwerks von report.qubic.tools, die Umrechnung in Euro von der Europäischen Zentralbank, neue Miner-Versionen von GitHub, die Ländergrenzen der Karte von Natural Earth. Keine Gewähr für Vollständigkeit, Richtigkeit oder Verfügbarkeit der Daten. Keine Finanz- oder Steuerberatung.' },
   en: { title: 'Qubic@home – Server', running: 'Server is running.', version: 'Version', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
-        registered: 'Registered devices', connected: 'Connected now', active: 'Active now', rank: 'Rank', team: 'Team',
+        registered: 'Registered devices', connected: 'Connected now', computing: 'Computing now', rank: 'Rank', team: 'Team',
         teams: 'Teams', teams_intro: '<b>How to get your team listed here:</b> In the app, open <b>Settings</b> and there the tab with <b>team and map</b>, pick an existing one under <b>Team</b> or choose <b>Create your own team …</b>, then click <b>Save</b>. As long as you have not entered a team, you count towards the group "Anonymous".',
         rate_note: 'Performance: current total of the team, reported by the apps from version 0.0.5 on. The server neither stores nor shows names of people. If only one person in a team is computing, the total is their performance.',
         members: 'Members', solutions_epoch: 'Confirmed solutions (epoch)', no_teams: 'No teams yet',
         waiting: 'Confirmed solutions and ranks will follow once qubic.li provides them per device.', demo: 'Demo data (pool adapter "demo")',
         projects: 'Projects', projects_intro: 'Your computer can work for these projects in the app. Rewards go directly to the Qubic address shown.',
         no_projects: 'No projects yet.', address: 'Public Qubic ID', copy: 'Copy', copied: 'Copied',
-        pending: 'Address coming soon – not yet selectable in the app', supporters: 'Registered devices', supporters_active: 'Mining right now',
+        pending: 'Address coming soon – not yet selectable in the app',
+        live_note: 'Live from the reports of the apps, even without a confirmed solution. "Computing now": performance above 0 in the last 5 minutes. Apps report computing devices and performance from version 0.0.5 on; until then "–" is shown. Counted are devices that chose the project as their main recipient, with their entire performance.',
         website: 'Website',
         short_title: 'Short code in the app log',
         legend: 'In the app log, every line ends with part and recipient, e.g. <code>| CPU·CORE</code>. <code>YOU</code> stands for yourself, <code>DEV</code> for the developer, and the green code next to a project name for that project (in the German app <code>ICH</code> and <code>ENT</code>).',
@@ -242,10 +245,12 @@ function renderProjects(ov) {
     if (p.pending) {
       body = `<span class="pending">${esc(t('pending'))}</span>`;
     } else {
-      const sp = p.supporters ?? { devices: 0, active: 0 };
+      const sp = p.supporters ?? { devices: 0, connected: 0, computing: 0, its: null };
       const support = `<div class="stats num" style="margin:0 0 12px">
-            <div><div class="label">${esc(t('supporters'))}</div><b>${esc(fmtNum(sp.devices))}</b></div>
-            <div><div class="label">${esc(t('supporters_active'))}</div><b>${esc(last?.map?.waiting ? '–' : fmtNum(sp.active))}</b></div>
+            <div><div class="label">${esc(t('registered'))}</div><b>${esc(fmtNum(sp.devices))}</b></div>
+            <div><div class="label">${esc(t('connected'))}</div><b>${esc(fmtNum(sp.connected))}</b></div>
+            <div><div class="label">${esc(t('computing'))}</div><b>${esc(fmtNum(sp.computing))}</b></div>
+            <div><div class="label">${esc(t('rate'))}</div><b>${esc(fmtRate(sp.its))}</b></div>
           </div>`;
       body = support + `<div class="addr"><span class="muted">${esc(t('address'))}</span><code>${esc(p.address)}</code>
           <button type="button" data-copy="${esc(p.address)}">${esc(t('copy'))}</button></div>`;
@@ -323,8 +328,7 @@ function render() {
   $('total-rate').textContent = fmtRate(map.reportedRate?.its);
   $('registered').textContent = fmtNum(map.registeredDevices);
   $('connected').textContent = fmtNum(map.connectedDevices);
-  $('active-card').hidden = map.waiting !== false; // ohne bestätigte Lösungen vom Pool gibt es nichts zu zeigen
-  $('active').textContent = fmtNum(map.activeParticipants);
+  $('computing').textContent = fmtNum(map.computingDevices);
   $('demo').innerHTML = tm.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
 }
 

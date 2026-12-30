@@ -17,7 +17,8 @@ All parts (desktop app, agent, server, companion app) share a single version num
 - **Connected now** also counts rented servers running this version.
 - The server web page and `/health` show the server version.
 - The two price tiles are gone from the server web page; the app still shows the price.
-- **Easier start on the server web page:** a **Download the app** button at the top leads straight to the downloads, and the page opens with the *Teams* tab. **Active now** only appears once the pool provides confirmed solutions.
+- **Easier start on the server web page:** a **Download the app** button at the top leads straight to the downloads, and the page opens with the *Teams* tab.
+- **Server web page shows live what is going on:** the tile **Computing now** (instead of *Active now*) and every project in the *Projects* tab show how many devices are computing, and for each project also the connected devices and the performance in it/s. The figures come from the reports of the apps; no confirmed solutions from the pool are needed.
 - The server records the hourly average of the total performance for a later chart: totals only, no devices or people.
 
 ## [0.0.4] – 2026-12-30

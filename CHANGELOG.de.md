@@ -17,7 +17,8 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 - **Gerade verbunden** zählt auch gemietete Server mit dieser Version.
 - Die Server-Webseite und `/health` zeigen die Version des Servers.
 - Die beiden Kurs-Kacheln auf der Server-Webseite sind entfallen; die App zeigt den Kurs weiter.
-- **Leichterer Einstieg auf der Server-Webseite:** Ein Knopf **App herunterladen** ganz oben führt direkt zu den Downloads, und die Seite startet mit dem Tab *Teams*. **Gerade aktiv** erscheint erst, wenn der Pool bestätigte Lösungen liefert.
+- **Leichterer Einstieg auf der Server-Webseite:** Ein Knopf **App herunterladen** ganz oben führt direkt zu den Downloads, und die Seite startet mit dem Tab *Teams*.
+- **Server-Webseite zeigt live, was gerade läuft:** Die Kachel **Rechnen gerade** (statt *Gerade aktiv*) und jedes Projekt im Tab *Projekte* zeigen, wie viele Geräte rechnen, dazu je Projekt die verbundenen Geräte und die Leistung in it/s. Die Werte kommen aus den Meldungen der Apps, bestätigte Lösungen vom Pool sind dafür nicht nötig.
 - Der Server schreibt den Stundenmittelwert der Gesamtleistung für eine spätere Kurve mit: nur Summen, keine Geräte oder Personen.
 
 ## [0.0.4] – 2026-12-30

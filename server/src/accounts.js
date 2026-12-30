@@ -58,7 +58,8 @@ export const MAX_RATE = 1_000_000;
 export function reportRate(db, deviceId, body) {
   const its = body?.its;
   if (typeof its !== 'number' || !Number.isFinite(its) || its < 0 || its > MAX_RATE) throw new HttpError(400, 'Ungültige Leistung');
-  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ? WHERE device_id = ?').run(its, now(), deviceId);
+  const t = now();
+  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ?, busy_at = CASE WHEN ? THEN ? ELSE busy_at END WHERE device_id = ?').run(its, t, its > 0 ? 1 : 0, t, deviceId);
   return { ok: true };
 }
 

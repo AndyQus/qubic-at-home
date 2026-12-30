@@ -81,24 +81,28 @@ export function mapPoints(db, activeMinutes, mapHours = 24) {
   const registeredDevices = db.prepare('SELECT COUNT(*) AS n FROM devices').get().n;
   // Die App fragt etwa jede Minute signiert ihr Profil ab; last_ts ist also ihr letztes Lebenszeichen.
   // Das heißt „App läuft und erreicht den Server“, nicht „rechnet gerade“. Der Server-Dienst (Agent) meldet sich ab 0.0.5.
-  const connected = db.prepare('SELECT COUNT(*) AS n FROM devices WHERE last_ts >= ?').get(since).n;
+  const all = live(db.prepare(`SELECT ${LIVE} FROM devices`).get(...liveArgs(activeMinutes)));
   const rate = db.prepare('SELECT SUM(rate_its) AS its, COUNT(*) AS devices FROM devices WHERE rate_at >= ?').get(now() - RATE_SECONDS);
   const registered = db.prepare(`SELECT country, COUNT(*) AS count FROM participants
       WHERE show_on_map = 1 AND country IS NOT NULL GROUP BY country ORDER BY count DESC, country`).all();
   const anonymous = db.prepare('SELECT COUNT(*) AS n FROM participants WHERE team IS NULL AND (show_on_map = 0 OR country IS NULL)').get().n;
-  return { registeredDevices, connectedDevices: connected, reportedRate: { its: round1(rate.its), devices: rate.devices }, activeParticipants: active, mapHours, countries, registered, anonymous: { country: ANONYMOUS_COUNTRY, count: anonymous } };
+  return { registeredDevices, connectedDevices: all.connected, computingDevices: all.computing, reportedRate: { its: round1(rate.its), devices: rate.devices }, activeParticipants: active, mapHours, countries, registered, anonymous: { country: ANONYMOUS_COUNTRY, count: anonymous } };
 }
 
-// Unterstützer je Projekt: angemeldete Geräte im Modus "Für ein Projekt" und davon die,
-// die gerade bestätigte Arbeit liefern (aktuelle Epoche, letzte activeMinutes Minuten).
-// Nur Anzahlen, keine Namen oder Geräte.
+// Was gerade läuft, aus den Meldungen der Apps und ohne den Pool (der bestätigt Lösungen erst später oder gar nicht je Gerät):
+// connected: App hat sich in den letzten activeMinutes Minuten gemeldet (alle Versionen). computing: Leistung über 0 in den
+// letzten 5 Minuten, its: Summe der letzten Werte. Nur Apps ab 0.0.5 melden Leistung; sind nur ältere verbunden, ist
+// computing unbekannt (null) und nicht 0.
+const LIVE = 'COUNT(*) AS devices, SUM(last_ts >= ?) AS connected, SUM(COALESCE(busy_at, 0) >= ?) AS computing, SUM(CASE WHEN rate_at >= ? THEN rate_its END) AS its';
+const liveArgs = (activeMinutes) => [now() - activeMinutes * 60, now() - RATE_SECONDS, now() - RATE_SECONDS];
+const live = (r) => ({ devices: r.devices, connected: r.connected ?? 0, computing: r.its == null && r.connected > 0 ? null : r.computing ?? 0, its: round1(r.its) });
+
+// Unterstützer je Projekt: Geräte, die es als Hauptempfänger gewählt haben, und was sie gerade tun.
+// Nur Anzahlen und Summen, keine Geräte.
 export function projectSupport(db, activeMinutes) {
-  const since = now() - activeMinutes * 60;
-  const ep = currentEpoch(db) ?? -1;
-  const rows = db.prepare(`SELECT d.project_id AS id, COUNT(*) AS devices,
-        SUM(EXISTS (SELECT 1 FROM work w WHERE w.alias = d.alias AND w.epoch = ? AND w.updated_at >= ?)) AS active
-      FROM devices d WHERE d.mode = 'project' AND d.project_id IS NOT NULL GROUP BY d.project_id`).all(ep, since);
-  return Object.fromEntries(rows.map((r) => [r.id, { devices: r.devices, active: r.active ?? 0 }]));
+  const rows = db.prepare(`SELECT project_id AS id, ${LIVE} FROM devices
+      WHERE mode = 'project' AND project_id IS NOT NULL GROUP BY project_id`).all(...liveArgs(activeMinutes));
+  return Object.fromEntries(rows.map((r) => [r.id, live(r)]));
 }
 
 // Verlauf für eine spätere Kurve: je Stunde die Summe der Messungen (alle POLL_SECONDS) und ihre Anzahl, also Mittelwerte

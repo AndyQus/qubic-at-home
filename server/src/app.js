@@ -147,7 +147,7 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
           id: p.id, name: p.name, description_de: p.description_de ?? '', description_en: p.description_en ?? '',
           website: safeUrl(p.website), short: safeShort(p.short),
           address: p.address,
-          supporters: support[p.id] ?? { devices: 0, active: 0 },
+          supporters: support[p.id] ?? { devices: 0, connected: 0, computing: 0, its: null },
         })).concat(getPending().map((p) => ({
           id: p.id, name: p.name, description_de: p.description_de ?? '', description_en: p.description_en ?? '',
           website: safeUrl(p.website), short: safeShort(p.short), address: null, pending: true,

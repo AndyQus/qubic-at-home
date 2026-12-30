@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, kvSet } from '../src/db.js';
 import { projectSupport, mapPoints, teams, recordHistory } from '../src/stats.js';
+import { reportRate } from '../src/accounts.js';
 import { createApp } from '../src/app.js';
 import { loadProjects, loadMinerManifest } from '../src/projects.js';
 import { demoAdapter } from '../src/pool/demo.js';
@@ -339,17 +340,30 @@ test('Unterstützer je Projekt: angemeldete Geräte und die, die gerade rechnen'
   dev('d2', 'project', 'qubic-at-home');
   dev('d3', 'project', 'andyqus');
   dev('d4', 'self', null);
-  const work = own.prepare('INSERT INTO work (epoch, alias, solutions, updated_at) VALUES (?, ?, 1, ?)');
-  work.run(200, 'ahd1', t);            // rechnet gerade
-  work.run(199, 'ahd2', t);            // alte Epoche: zählt nicht als aktiv
-  work.run(200, 'ahd3', t - 3600);     // zu lange her
-  work.run(200, 'ahd4', t);            // eigener Modus: kein Projekt
-  assert.deepEqual(projectSupport(own, 15), { 'qubic-at-home': { devices: 2, active: 1 }, andyqus: { devices: 1, active: 0 } });
+  dev('d5', 'project', 'alt');
+  // Live aus den Meldungen der Apps, ganz ohne bestätigte Lösungen
+  const seen = (id, ago, its) => own.prepare('UPDATE devices SET last_ts = ? WHERE device_id = ?').run(t - ago, id) && its != null && reportRate(own, id, { its });
+  const empty = { devices: 1, connected: 0, computing: 0, its: null };
+  assert.deepEqual(projectSupport(own, 15), { 'qubic-at-home': { ...empty, devices: 2 }, andyqus: empty, alt: empty });
+  seen('d1', 0, 100);
+  seen('d2', 0, 0);       // verbunden, rechnet aber nicht
+  seen('d3', 3600);       // App längst aus
+  seen('d4', 0, 50);      // für sich selbst: kein Projekt, zählt aber insgesamt
+  seen('d5', 0);          // ältere App: verbunden, meldet keine Leistung
+  const live1 = { devices: 2, connected: 2, computing: 1, its: 100 };
+  assert.deepEqual(projectSupport(own, 15), { 'qubic-at-home': live1, andyqus: empty, alt: { ...empty, connected: 1, computing: null } });
+  assert.equal(mapPoints(own, 15).computingDevices, 2);
+  // Kurze Pause zwischen zwei Arbeitsschüben: rechnet weiter, bis 5 Minuten lang nichts kam
+  reportRate(own, 'd1', { its: 0 });
+  assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, its: 0 });
+  own.prepare("UPDATE devices SET busy_at = busy_at - 400 WHERE device_id = 'd1'").run();
+  assert.deepEqual(projectSupport(own, 15)['qubic-at-home'], { ...live1, computing: 0, its: 0 });
+  reportRate(own, 'd1', { its: 100 });
   const s = createServer(createApp({ db: own, cfg, pool: demoAdapter(), getProjects: getLoaded }));
   await new Promise((r) => s.listen(0, r));
   const res = await fetch(`http://127.0.0.1:${s.address().port}/v1/projects/overview`).then((x) => x.json());
   s.close();
-  assert.deepEqual(res.projects.find((p) => p.id === 'qubic-at-home').supporters, { devices: 2, active: 1 });
+  assert.deepEqual(res.projects.find((p) => p.id === 'qubic-at-home').supporters, live1);
   // Kürzel im Protokoll: nur in gültiger Form an die Webseite
   assert.equal(res.projects.find((p) => p.id === 'qubic-at-home').short, 'QAH');
   assert.equal(res.projects.find((p) => p.id === 'andyqus').short, null);
