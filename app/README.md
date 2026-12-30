@@ -74,7 +74,7 @@ To quickly inspect the UI without Rust and Tauri:
 node app/preview/serve.mjs      # http://localhost:1420
 ```
 
-`app/preview/tauri-shim.js` replaces `window.__TAURI__`: network data, prices, leaderboard, map, task, and project list come live from the server (`AH_SERVER_URL`, default `http://localhost:8080`); miner status, settings, profile, and payouts are sample data stored in the browser's `localStorage`. The project list signature is only verified in the real app. `?schnellstart` skips the setup wizard; "Vorschau zurücksetzen" in the bottom bar restarts it. Rented servers cannot be added in the preview.
+`app/preview/tauri-shim.js` replaces `window.__TAURI__`: network data, prices, teams, map, task, and project list come live from the server (`AH_SERVER_URL`, default `http://localhost:8080`); miner status, settings, profile, and payouts are sample data stored in the browser's `localStorage`. The project list signature is only verified in the real app. `?schnellstart` skips the setup wizard; "Vorschau zurücksetzen" in the bottom bar restarts it. Rented servers cannot be added in the preview.
 
 In VS Code the **"Server + App in Chrome"** configuration starts the server in Docker, then the preview, and opens both in Chrome.
 

@@ -224,6 +224,7 @@ const TEXT = {
 // Der Umschalter gilt nur für den aktuellen Besuch und wird nicht gespeichert.
 const browserLang = (navigator.languages?.[0] || navigator.language || '').toLowerCase();
 let lang = browserLang.startsWith('de') ? 'de' : 'en';
+try { lang = sessionStorage.getItem('reload-lang') ?? lang; sessionStorage.removeItem('reload-lang'); } catch { /* Speicher gesperrt */ }
 let last = null;
 const locale = () => (lang === 'de' ? 'de-DE' : 'en-US');
 const t = (k) => TEXT[lang][k];
@@ -332,10 +333,40 @@ function render() {
   $('demo').innerHTML = tm.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
 }
 
+// Der Server liefert eine neue Fassung der Seite: neu laden. Der Tab steht in der Adresse, die gewählte Sprache geht
+// einmalig über sessionStorage mit und wird beim Laden wieder gelöscht.
+let page = null;
+function reloadIfNew(hl) {
+  if (!hl.page) return false;
+  page ??= hl.page;
+  if (page === hl.page) return false;
+  try { sessionStorage.setItem('reload-lang', lang); } catch { /* Speicher gesperrt: Sprache des Browsers */ }
+  location.reload();
+  return true;
+}
+
+// Alle 15 Sekunden, aber nur, solange die Seite sichtbar ist; beim Zurückkehren sofort. Neu gezeichnet wird nur bei
+// Änderungen. Antwortet der Server auf eine Abfrage nicht, bleibt der letzte Stand stehen.
+const SOURCES = { net: '/v1/network', map: '/v1/map', ov: '/v1/projects/overview', tm: '/v1/teams', ms: '/v1/miner/status', hl: '/health' };
+let loading = false;
+let shown = null;
 async function load() {
-  const [net, map, ov, tm, ms, hl] = await Promise.all(['/v1/network', '/v1/map', '/v1/projects/overview', '/v1/teams', '/v1/miner/status', '/health'].map((u) => fetch(u).then((r) => r.json()).catch(() => ({}))));
-  last = { net, map, ov, tm, ms, hl };
-  render();
+  if (loading || document.hidden) return;
+  loading = true;
+  try {
+    const parts = await Promise.all(Object.entries(SOURCES).map(async ([key, url]) => {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+        if (r.ok) return [key, await r.json()];
+      } catch { /* nicht erreichbar */ }
+      return [key, last?.[key] ?? {}];
+    }));
+    last = Object.fromEntries(parts);
+    if (reloadIfNew(last.hl)) return;
+    // Zeitstempel weglassen und vom Netzwerk nur die Epoche nehmen (Tick und Kurs zeigt die Seite nicht)
+    const key = JSON.stringify({ ...last, net: last.net.epoch }, (k, v) => (k === 'updatedAt' || k === 'checkedAt' ? undefined : v));
+    if (key !== shown) { shown = key; render(); }
+  } finally { loading = false; }
 }
 
 // Tabs: Teams, Projekte, Weltkarte, Anleitung. Der gewählte Tab steht in der Adresse (#projekte), so lässt er sich verlinken.
@@ -377,7 +408,8 @@ document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('clic
 }));
 render();
 load();
-setInterval(load, 30000);
+setInterval(load, 15_000);
+document.addEventListener('visibilitychange', load);
 </script>
 </body>
 </html>

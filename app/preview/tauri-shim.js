@@ -1,5 +1,5 @@
 // Ersatz für window.__TAURI__ in der Browser-Vorschau (nur Entwicklung, nicht Teil der App).
-// Echte Daten vom Server: Netzwerk, Kurs, Rangliste, Karte, Aufgabe, Projektliste.
+// Echte Daten vom Server: Netzwerk, Kurs, Teams, Karte, Aufgabe, Projektliste.
 // Nachgespielt: Einstellungen, Miner-Status, Profil, Auszahlungen, gemietete Server.
 // Der Zustand liegt im localStorage des Browsers; „Vorschau zurücksetzen“ startet die Einrichtung neu.
 (() => {
@@ -112,7 +112,7 @@
   }
 
   const snapshot = () => ({
-    settings: db.settings, device: db.device, status: status(), hardware, signingKey: true, version: '0.0.5-vorschau',
+    settings: db.settings, device: db.device, status: status(), hardware, signingKey: true, version: '0.0.6-vorschau',
     payouts: { count: payouts.length, yearEur, year: new Date().getFullYear() },
     devQuestion: !db.settings.dev_manual && db.settings.dev_ask && !db.settings.dev_cores && db.settings.threads >= 6,
   });
@@ -126,7 +126,7 @@
     return j;
   }
 
-  const ALLOWED = ['/v1/network', '/v1/price', '/v1/leaderboard', '/v1/leaderboard?by=team', '/v1/teams', '/v1/map', '/v1/task', '/v1/miner/status', '/health'];
+  const ALLOWED = ['/v1/network', '/v1/price', '/v1/teams', '/v1/map', '/v1/task', '/v1/miner/status', '/health'];
 
   const commands = {
     get_state: () => snapshot(),
@@ -162,9 +162,9 @@
     transfer_code: () => ({ code: 'VORS-CHAU', expiresAt: now() + 900 }),
     claim: () => { throw new Error(NOT_HERE); },
     payout_list: () => payouts,
-    app_info: () => ({ version: '0.0.5', projectUrl: 'https://github.com/AndyQus/qubic-at-home' }),
+    app_info: () => ({ version: '0.0.6', projectUrl: 'https://github.com/AndyQus/qubic-at-home' }),
     // Vorschau: keine neuere Version (für den Hinweis newer: true setzen)
-    app_update: () => ({ current: '0.0.5', latest: '0.0.5', newer: false }),
+    app_update: () => ({ current: '0.0.6', latest: '0.0.6', newer: false }),
     open_release_page: () => { window.open('https://github.com/AndyQus/qubic-at-home/releases/latest', '_blank', 'noopener'); },
     open_project_page: () => { window.open('https://github.com/AndyQus/qubic-at-home', '_blank', 'noopener'); },
     open_qubic_li_page: () => { window.open('https://platform.qubic.li', '_blank', 'noopener'); },

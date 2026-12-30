@@ -3495,7 +3495,7 @@ dependencies = [
 
 [[package]]
 name = "qubic-at-home"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "chrono",
  "dirs 5.0.1",
@@ -3515,7 +3515,7 @@ dependencies = [
 
 [[package]]
 name = "qubic-at-home-core"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "base64 0.22.1",
  "chrono",

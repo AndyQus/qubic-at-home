@@ -1,7 +1,7 @@
 // Browser-Vorschau der App-Oberfläche (nur für die Entwicklung).
 //
 // Liefert app/ui aus und lädt davor preview/tauri-shim.js. Der Shim ersetzt die Tauri-Befehle:
-// Daten des Servers (Rangliste, Kurs, Projekte …) kommen echt vom Server, alles, was in der
+// Daten des Servers (Teams, Kurs, Projekte …) kommen echt vom Server, alles, was in der
 // Desktop-App lokal passiert (Miner, Einstellungen, Auszahlungen), wird mit Beispieldaten nachgespielt.
 //
 // Start:  node app/preview/serve.mjs   →  http://localhost:1420

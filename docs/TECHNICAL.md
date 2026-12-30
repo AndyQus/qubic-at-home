@@ -6,7 +6,7 @@
 
 Two new parts; everything else already exists:
 
-1. **Desktop app** (Windows, Linux) controls the official miner of the qubic.li pool (qli-Client), shows status, leaderboard and map, and logs payouts locally.
+1. **Desktop app** (Windows, Linux) controls the official miner of the qubic.li pool (qli-Client), shows status, map and teams, and logs payouts locally.
 2. **Server** reads confirmed work from the pool, network state from the Qubic RPC and prices from report.qubic.tools, then distributes everything to the apps.
 
 ```
@@ -276,7 +276,7 @@ The console writes to the same files as the service; the service re-reads change
 | Differences | `server_status` additionally delivers `differs` from `settings::recipient_diff(PC, server)`: `not_setup`, `recipient`, `split`, `developer`, `server`. The list then shows "≠ This PC" (yellow with `followPc`, otherwise grey, because intentional), the detail view shows the items. Cores and schedule do not count. |
 | "Set up like this PC" | `setup_like_this_pc`: `POST /v1/setup` only on `settings::needs_registration` (server not set up, different mode or recipient, different Qubic@home server, different own address), because that generates a new device key on the server. Otherwise only `PUT /v1/settings` with `alloc`, `dev_cores`, `dev_manual`, `dev_ask`, `gpu_target` (plus `shares`/`support_dev` for older services) and missing own address, and only on difference. If the server has fewer free cores, it trims additional recipients from the end (no error). |
 | "Continuous operation" profile | Default settings on servers: always compute, all cores minus one, no idle/battery/load detection |
-| Leaderboard | Each computer is its own device with its own `alias` (name at the pool), grouped by profile: by default that of the Qubic address, see *Account, team and projects*. This way all compute for the same public ID and remain distinguishable at the pool. |
+| Counting at the server | Each computer is its own device with its own `alias` (name at the pool), grouped by profile: by default that of the Qubic address, see *Account, team and projects*. This way all compute for the same public ID and remain distinguishable at the pool. |
 | Payouts | Per address, not per computer. Computers computing for this PC's address are covered. Own addresses only on other computers are not logged here. |
 
 ### Limits of version 1
@@ -330,6 +330,13 @@ A container with Ubuntu 24.04, systemd and SSH (`--privileged --cgroupns=host`) 
 - **Activity:** Performance of all running computers `R` (smoothed, 1.5 s) → `a = clamp((log10 R − 1) / 4, 0.05, 1)`; impulses per second `0.8 + 25·a^1.5` (250 it/s ≈ 6, 1,000 ≈ 9.6, 10,000 ≈ 17, 100,000 ≈ 26). A firing neuron sends a flash to each neighbour with probability `0.28 + 0.4·a` (travel time `80 ms + distance·2200`), the target fires on arrival; depth at most `2 + 3a`, rest time per neuron 350 ms. Colour per impulse: computer randomly weighted by performance.
 - **Solutions** (detection as with neurons): wave from a random neuron, glow dots and flashes (all pathways, 22 % of mesh) delayed by distance (1.8 s across the whole image), gold (`--viz-sol`); rejected purple and weaker. Only when a canvas is visible.
 - **Efficient:** space, mesh and spheres are pre-drawn on a separate layer (dimmed via `opacity`); each frame only flashes and glow dots. Flashes are collected in a `Path2D` per colour and one of 3 brightness levels (three strokes per group instead of per flash). At most 260 flashes simultaneously (`calm`: 120, half the impulses, 8 fps); `live` 20 fps; `still` and `prefers-reduced-motion` only the resting image. When nothing is active, the small canvas is not redrawn. Glow dots are most expensive (measured: about 3 percentage points less without them), therefore small and sparse on pathways. Measured in the browser preview (Chromium headless without hardware acceleration, 1280 × 900, main thread, 5 runs alternating, computer loaded alongside): Brain *Lively* at best 3.4 %, median 4.7 % of a core; Neurons in the same run 2.8 % / 3.4 %; *Economy* about 2–3 %, *Still image* 0.1 %. With hardware acceleration noticeably less.
+
+## Refreshing the server web page
+
+- `load` in `server/public/index.html` queries six endpoints every 15 seconds (about 3 KB in total), only while the page is visible, and immediately on return. It only redraws when values have changed; if a query fails, its last result stays on screen.
+- `/health` returns `page`, a checksum of `index.html`, `worldmap.js` and `guide.js`. If it changes, an open page reloads itself, even with the same version number. The tab is part of the address, and the selected language is carried over once via `sessionStorage`.
+- Polling instead of an open connection (SSE, WebSocket): the apps only report once a minute anyway, and the server does not have to keep connections open.
+- The app refreshes the world map and teams every 30 seconds while the view is open.
 
 ## Guide on the server web page
 

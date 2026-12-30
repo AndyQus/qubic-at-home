@@ -12,15 +12,15 @@ Schenke die freie Rechenzeit deines Computers Aigarth, der offenen KI, die von d
 
 Die Bilder stammen aus der Browser-Vorschau mit Beispieldaten; die Qubic-Adresse darauf ist erfunden.
 
-> Status: Version 0.0.5, frühe Entwicklung. Bis 1.0.0 können sich Schnittstellen noch ändern. Änderungen siehe [CHANGELOG.de.md](CHANGELOG.de.md).
+> Status: Version 0.0.6, frühe Entwicklung. Bis 1.0.0 können sich Schnittstellen noch ändern. Änderungen siehe [CHANGELOG.de.md](CHANGELOG.de.md).
 
 ## Was ist das?
 
 Qubic@home besteht aus diesen Teilen:
 
-- **Computer-App** (Windows, Linux): holt den offiziellen Miner des Pools qubic.li (qli-Client) selbst, prüft Signatur und Prüfsumme und rechnet mit so vielen Kernen, wie du freigibst (ab Werk die Hälfte der logischen Prozessoren, immer). Wahlweise rechnet sie nur, wenn du den PC nicht benutzt, oder nach Zeitplan. Sie zeigt, woran die KI gerade trainiert, Rangliste, Weltkarte und Auszahlungen. Oberfläche auf Deutsch und Englisch.
+- **Computer-App** (Windows, Linux): holt den offiziellen Miner des Pools qubic.li (qli-Client) selbst, prüft Signatur und Prüfsumme und rechnet mit so vielen Kernen, wie du freigibst (ab Werk die Hälfte der logischen Prozessoren, immer). Wahlweise rechnet sie nur, wenn du den PC nicht benutzt, oder nach Zeitplan. Sie zeigt, woran die KI gerade trainiert, Weltkarte mit Teams und Auszahlungen. Oberfläche auf Deutsch und Englisch.
 - **„Meine Rechner“**: Eine App steuert beliebig viele weitere Rechner. Andere PCs im eigenen Netzwerk (Windows oder Linux mit der App) werden per Einmal-Code gekoppelt, gemietete Ubuntu-Server ohne Bildschirm per IP-Adresse und SSH-Zugang eingerichtet. Danach steuert die App alle verschlüsselt (TLS mit festem Zertifikat, signierte Befehle) und zeigt sie in einer Übersicht.
-- **Server** (`docker compose`): verteilt die signierte Miner-Freigabe und die signierte Projektliste, sammelt Rangliste, Karte, Netzwerk- und Kursdaten.
+- **Server** (`docker compose`): verteilt die signierte Miner-Freigabe und die signierte Projektliste, sammelt Teams, Karte, Netzwerk- und Kursdaten.
 - **Begleit-App** für iPhone und Android (ohne Mining): geplant, noch nicht vorhanden.
 
 Bezahlt wird an eine Qubic-Adresse, nie an ein Konto. Die App fragt **nie** nach einem Seed.

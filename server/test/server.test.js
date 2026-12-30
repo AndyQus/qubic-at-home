@@ -411,6 +411,7 @@ test('Statische Dateien: Startseite und Weltkarte, sonst nichts aus dem Ordner',
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.match(await page.text(), /src="\/worldmap\.js"/);
+  assert.match((await (await fetch(base + '/health')).json()).page, /^[0-9a-f]{12}$/); // Fassung der Seite, damit offene Seiten eine neue erkennen
   const map = await fetch(base + '/worldmap.js');
   assert.equal(map.status, 200);
   assert.match(map.headers.get('content-type'), /text\/javascript/);

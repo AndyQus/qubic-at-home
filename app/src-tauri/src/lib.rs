@@ -165,7 +165,7 @@ fn open_release_page() -> Res<()> {
 }
 
 /// Bereiche der Server-Webseite, die direkt geöffnet werden können (Sprungmarke in der Adresse)
-const SERVER_TABS: [&str; 4] = ["rangliste", "teams", "weltkarte", "projekte"];
+const SERVER_TABS: [&str; 3] = ["teams", "weltkarte", "projekte"];
 
 /// Öffnet die Webseite des eingestellten Servers im Standardbrowser, auf Wunsch gleich in einem Bereich.
 /// Die Adresse kommt aus den Einstellungen, die Oberfläche wählt nur einen Bereich aus einer festen Liste.
@@ -243,7 +243,7 @@ async fn projects(state: State<'_, AppState>) -> Res<Value> {
 #[tauri::command]
 async fn server_get(state: State<'_, AppState>, path: String) -> Res<Value> {
     // Nur lesende, öffentliche Pfade
-    const ALLOWED: [&str; 9] = ["/v1/network", "/v1/price", "/v1/leaderboard", "/v1/leaderboard?by=team", "/v1/teams", "/v1/map", "/v1/task", "/v1/miner/status", "/health"];
+    const ALLOWED: [&str; 7] = ["/v1/network", "/v1/price", "/v1/teams", "/v1/map", "/v1/task", "/v1/miner/status", "/health"];
     if !ALLOWED.contains(&path.as_str()) {
         return Err("Pfad nicht erlaubt".into());
     }

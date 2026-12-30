@@ -6,7 +6,11 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 ## [Unreleased]
 
-- **App ohne Namen von Personen:** Das Feld *Name (öffentlich)* und die Rangliste nach Personen entfallen. Der Reiter in den Einstellungen heißt *Team und Karte*, die Rangliste zeigt nur noch Teams.
+## [0.0.6] – 2026-12-30
+
+- **Teams unter der Weltkarte, keine Rangliste mehr:** Die Ansicht *Rangliste* der App entfällt. Unter der *Weltkarte* stehen jetzt alle Teams mit Mitgliedern, aktueller Leistung und bestätigten Lösungen, ohne Plätze. Karte und Teams aktualisieren sich alle 30 Sekunden, solange die Ansicht offen ist.
+- **Server-Webseite aktualisiert sich von selbst:** alle 15 statt 30 Sekunden, dafür nur, solange sie sichtbar ist. Gibt es eine neue Fassung der Seite, lädt sich eine offene Seite neu. Antwortet der Server kurz nicht, bleiben die letzten Werte stehen.
+- **App ohne Namen von Personen:** Das Feld *Name (öffentlich)* entfällt. Der Reiter in den Einstellungen heißt *Team und Karte*.
 - **Die App erkennt, ob die Kerne wirklich rechnen:** Nach dem Start meldet der qli-Client 0 it/s, bis der erste Auftrag fertig ist, meist nach 20 bis 25 Minuten. Bisher stand in dieser Zeit „in der Warteschlange“, obwohl der PC rechnete. Jetzt richtet sich die App bei den Kernen nach der CPU-Nutzung der Rechenprozesse und zeigt „Rechnet – erster Messwert meist nach 20 bis 25 Minuten“ und „–“ statt 0 it/s. „In der Warteschlange“ erscheint erst, wenn die CPU eine Minute lang ruht. *Heute gerechnet*, *Deine Lösungen pro Stunde* und der Hinweis nach 30 Minuten ohne Arbeit richten sich ebenfalls danach. Bei der Grafikkarte bleibt alles wie bisher.
 - **Server-Webseite zählt rechnende PCs sofort:** Die App meldet dem Server zusätzlich, ob sie gerade rechnet. *Rechnen gerade* zählt einen PC damit schon vor dem ersten Messwert. Bei App 0.0.5 gilt weiter eine Leistung über 0.
 - **Hinweis nach 30 Minuten ohne Arbeit:** Er verweist nicht mehr auf das Token, sondern sagt, dass es meist an qubic.li liegt und der Miner einfach weiterlaufen soll.

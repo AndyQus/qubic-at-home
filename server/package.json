@@ -1,7 +1,7 @@
 {
   "name": "qubic-at-home-server",
-  "version": "0.0.5",
-  "description": "Server für Qubic@home: Rangliste, Weltkarte, Projekte, Netzwerk- und Kursdaten",
+  "version": "0.0.6",
+  "description": "Server für Qubic@home: Teams, Weltkarte, Projekte, Netzwerk- und Kursdaten",
   "type": "module",
   "private": true,
   "license": "GPL-3.0-only",

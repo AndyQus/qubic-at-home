@@ -13,7 +13,6 @@
     <button class="nav active" data-view="start" data-i18n="nav.start"></button>
     <button id="nav-neural" class="nav" data-view="neural" data-i18n="nav.neural"></button>
     <button class="nav" data-view="map" data-i18n="nav.map"></button>
-    <button class="nav" data-view="ranking" data-i18n="nav.ranking"></button>
     <button class="nav" data-view="servers" data-i18n="nav.servers"></button>
     <button class="nav" data-view="payouts" data-i18n="nav.payouts"></button>
     <button class="nav" data-view="settings" data-i18n="nav.settings"></button>
@@ -98,14 +97,10 @@
           <div class="card tile"><div class="label" data-i18n="map.countries"></div><table class="table compact"><tbody id="m-countries"></tbody></table></div>
         </aside>
       </div>
-    </section>
-
-    <!-- Rangliste -->
-    <section id="view-ranking" class="view" hidden>
-      <div class="row"><h1><span data-i18n="rank.title"></span> · <span id="r-epoch"></span></h1><span class="info" data-i18n-tip="rank.note" tabindex="0" role="img" aria-label="">i</span><span id="demo-rank" class="badge" data-i18n="demo" hidden></span></div>
-      <table class="table"><thead id="r-head"></thead><tbody id="r-body"></tbody></table>
-      <p id="r-waiting" class="muted small" data-i18n="pool.waiting" hidden></p>
-      <div class="server-link-row"><button id="r-server" class="link small" data-server-tab="teams" data-i18n="rank.on_server"></button></div>
+      <!-- Teams: alle vorhandenen, ohne Plätze -->
+      <div class="row"><h2><span data-i18n="teams.title"></span><span id="teams-epoch"></span></h2><span class="info" data-i18n-tip="teams.note" tabindex="0" role="img" aria-label="">i</span><button class="link small push-right" data-server-tab="teams" data-i18n="teams.on_server"></button></div>
+      <table class="table"><thead><tr><th data-i18n="teams.name"></th><th class="num" data-i18n="teams.members"></th><th class="num" data-i18n="start.rate"></th><th class="num" data-i18n="teams.solutions"></th></tr></thead><tbody id="teams-body"></tbody></table>
+      <p id="teams-waiting" class="muted small" data-i18n="teams.waiting" hidden></p>
     </section>
 
     <!-- Meine Rechner (gemietete Server) -->

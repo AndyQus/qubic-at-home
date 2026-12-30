@@ -104,7 +104,7 @@ Danach übernehmen alle Apps und Server-Dienste die Version selbst: Sie holen da
 
 | Methode und Pfad | Inhalt |
 | --- | --- |
-| `GET /health` | Läuft der Server? Welche Version (`version`), welcher Pool-Adapter? |
+| `GET /health` | Läuft der Server? Welche Version (`version`), welche Fassung der Webseite (`page`), welcher Pool-Adapter? |
 | `GET /v1/network` | Epoche, Tick, aktive Adressen, Tick-Qualität (Qubic RPC) |
 | `GET /v1/price` | Aktueller Kurs in USD und EUR mit Quellen |
 | `GET /v1/price/at?t=<unix>` | Kurs zu einem Zeitpunkt (für Auszahlungen) |

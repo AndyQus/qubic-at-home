@@ -1,4 +1,5 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kvGet, now } from './db.js';
@@ -30,6 +31,8 @@ for (const lang of ['de', 'en']) {
     if (m) STATIC[`/guide/${lang}/${name}`] = [`guide/${lang}/${name}`, IMAGE_TYPES[m[1]]];
   }
 }
+// Fassung der Webseite: ändert sich mit jeder neuen Fassung, auch bei gleicher Versionsnummer. Offene Seiten laden sich dann neu.
+const PAGE = createHash('sha256').update(Buffer.concat(['index.html', 'worldmap.js', 'guide.js'].map((f) => readFileSync(join(PUBLIC, f))))).digest('hex').slice(0, 12);
 const MAX_BODY = 10_000;
 
 // Sehr einfache Begrenzung: höchstens 30 schreibende Anfragen pro Minute und IP.
@@ -106,7 +109,7 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
   const waiting = pool.ready === false; // Der Pool stellt noch keine bestätigten Lösungen bereit
 
   const routes = {
-    'GET /health': () => ({ ok: true, version: VERSION, pool: pool.name, demo, waiting }),
+    'GET /health': () => ({ ok: true, version: VERSION, page: PAGE, pool: pool.name, demo, waiting }),
     'GET /v1/network': () => {
       const n = kvGet(db, 'network');
       return n ? { ...n.value, updatedAt: n.updatedAt, stale: now() - n.updatedAt > 5 * cfg.pollSeconds } : { unavailable: true };

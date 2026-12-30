@@ -6,7 +6,11 @@ All parts (desktop app, agent, server, companion app) share a single version num
 
 ## [Unreleased]
 
-- **App without names of people:** the field *Name (public)* and the leaderboard by person are gone. The settings tab is now called *Team and map*, and the leaderboard only shows teams.
+## [0.0.6] – 2026-12-30
+
+- **Teams below the world map, no more leaderboard:** the *Leaderboard* view of the app is gone. Below the *World map* there are now all teams with members, current performance and confirmed solutions, without ranks. Map and teams refresh every 30 seconds while the view is open.
+- **The server web page refreshes by itself:** every 15 instead of 30 seconds, but only while it is visible. When there is a new version of the page, an open page reloads itself. If the server briefly does not answer, the last values stay on screen.
+- **App without names of people:** the field *Name (public)* is gone. The settings tab is now called *Team and map*.
 - **The app detects whether the cores are really computing:** after a start the qli client reports 0 it/s until the first job is finished, usually after 20 to 25 minutes. Until now the app said "in the queue" during that time although the PC was computing. For the cores the app now goes by the CPU use of the worker processes and shows "Computing – first reading usually after 20 to 25 minutes" and "–" instead of 0 it/s. "In the queue" only appears once the CPU has been at rest for one minute. *Computed today*, *Your solutions per hour* and the notice after 30 minutes without work follow the same rule. Nothing changes for the graphics card.
 - **Server web page counts computing PCs right away:** the app now also tells the server whether it is computing. *Computing now* therefore counts a PC even before its first reading. For app 0.0.5 a performance above 0 still applies.
 - **Notice after 30 minutes without work:** it no longer points to the token but says that it is usually due to qubic.li and that the miner should simply be left running.

@@ -108,15 +108,16 @@ document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () 
 function show(view) {
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== `view-${view}`; });
-  if (view === 'map') loadMap();
-  if (view === 'ranking') loadRanking();
   if (view === 'payouts') loadPayouts();
+  clearInterval(mapTimer); mapTimer = null;
   clearInterval(srvTimer); srvTimer = null;
   clearInterval(liveTimer); liveTimer = null;
   clearInterval(feedTimer); feedTimer = null;
   clearInterval(neuralTimer); neuralTimer = null;
   // Neuronen: Stand der anderen Rechner alle 15 Sekunden (Farben und Tempo der Animation)
   if (view === 'neural') { loadFleet(); neuralTimer = setInterval(loadFleet, 15_000); }
+  // Weltkarte und Teams: solange die Ansicht offen und das Fenster sichtbar ist, alle 30 Sekunden neu
+  if (view === 'map') { loadMap(); loadTeams(); mapTimer = setInterval(() => { if (!document.hidden) { loadMap(); loadTeams(); } }, 30_000); }
   if (view === 'servers') { loadServers(); srvTimer = setInterval(loadServers, 15_000); }
   if (view === 'start') startLive();
   if (view === 'settings') loadSettings();
@@ -623,6 +624,8 @@ async function loadTask() {
 }
 
 // ---------- Weltkarte ----------
+let mapTimer = null;
+let mapDrawn = null; // zuletzt gezeichneter Stand: nur bei Änderungen neu zeichnen, sonst verschwindet ein offener Tooltip
 async function loadMap() {
   try {
     const [map, net] = await Promise.all([invoke('server_get', { path: '/v1/map' }), invoke('server_get', { path: '/v1/network' })]);
@@ -633,35 +636,30 @@ async function loadMap() {
     const list = map.countries || [];
     if (!list.length) tb.appendChild(row([[t(map.waiting ? 'pool.waiting' : 'map.no_countries')]]));
     for (const c of list) tb.appendChild(row([[countryName(c.country)], [fmtNum(c.count), 1]]));
+    const key = lang + JSON.stringify(list);
+    if (key === mapDrawn) return;
     drawWorldMap($('worldmap'), Object.fromEntries(list.map((c) => [c.country, c.count])), countryName,
       (n) => `${fmtNum(n)} ${t(n === 1 ? 'map.tip_one' : 'map.tip_other')}`);
-  } catch (e) { $('m-active').textContent = t('err.server'); }
+    mapDrawn = key;
+  } catch { if (!mapDrawn) $('m-active').textContent = t('err.server'); } // sonst bleibt der letzte Stand stehen
 }
 
-// ---------- Rangliste ----------
-// Alle vorhandenen Teams, geordnet nach bestätigten Lösungen der Epoche; Teams ohne Lösung ohne Platz.
-function teamRanking(tm) {
-  const rows = [...(tm.teams || [])].sort((a, b) => b.solutions - a.solutions || b.members - a.members);
-  let place = 0;
-  return { demo: tm.demo, waiting: tm.waiting, epoch: tm.epoch, rows: rows.map((r) => ({ ...r, rank: r.solutions > 0 ? ++place : '–' })) };
-}
-async function loadRanking() {
-  const head = $('r-head'); const body = $('r-body');
-  head.replaceChildren(); body.replaceChildren();
-  const cols = [[t('rank.place')], [t('rank.team')], [t('rank.members'), 1], [t('rank.solutions'), 1]];
-  const hr = document.createElement('tr');
-  for (const [txt, num] of cols) { const th = document.createElement('th'); th.textContent = txt; if (num) th.className = 'num'; hr.appendChild(th); }
-  head.appendChild(hr);
+// ---------- Teams (unter der Weltkarte) ----------
+// Alle vorhandenen Teams in der Reihenfolge des Servers (nach Mitgliedern), ohne Plätze. Zuletzt „Anonymous“: alle ohne Team.
+async function loadTeams() {
+  const body = $('teams-body');
   try {
-    const lb = teamRanking(await invoke('server_get', { path: '/v1/teams' }));
-    $('demo-rank').hidden = !lb.demo;
-    $('r-waiting').hidden = !lb.waiting || !lb.rows.length;
-    $('r-epoch').textContent = lb.epoch != null ? `${t('start.epoch')} ${lb.epoch}` : '';
+    const tm = await invoke('server_get', { path: '/v1/teams' });
+    $('teams-waiting').hidden = !tm.waiting;
+    $('teams-epoch').textContent = tm.epoch != null ? ` · ${t('start.epoch')} ${tm.epoch}` : '';
     // Demo-Adapter des Servers: erfundene Zahlen nicht zeigen, sie sähen sonst wie echte aus.
-    if (lb.demo) { body.appendChild(row([[t('rank.demo_note')], [''], [''], ['']])); return; }
-    if (!lb.rows?.length) { body.appendChild(row([[t(lb.waiting ? 'pool.waiting' : 'rank.empty')], [''], [''], ['']])); return; }
-    for (const r of lb.rows) body.appendChild(row([[String(r.rank)], [r.name], [fmtNum(r.members), 1], [lb.waiting ? '–' : fmtNum(r.solutions), 1]]));
-  } catch { body.appendChild(row([[t('err.server')], [''], [''], ['']])); }
+    if (tm.demo) { body.replaceChildren(row([[t('teams.demo_note')], [''], [''], ['']])); return; }
+    const list = [...(tm.teams || [])];
+    if (tm.anonymous?.members > 0) list.push(tm.anonymous); // ältere Server senden das Feld nicht
+    body.replaceChildren(...(list.length
+      ? list.map((r) => row([[r.name], [fmtNum(r.members), 1], [r.its == null ? '–' : `${fmtNum(Math.round(r.its))} it/s`, 1], [tm.waiting ? '–' : fmtNum(r.solutions), 1]]))
+      : [row([[t('teams.empty')], [''], [''], ['']])]));
+  } catch { if (!body.children.length) body.replaceChildren(row([[t('err.server')], [''], [''], ['']])); } // sonst bleibt der letzte Stand stehen
 }
 
 // ---------- Auszahlungen ----------
@@ -953,7 +951,7 @@ $('open-qubic-li').addEventListener('click', async () => { try { await invoke('o
 $('open-qli-earnings').addEventListener('click', async () => { try { await invoke('open_qubic_li_earnings'); } catch (e) { alert(e); } });
 // Seite „Neuronen“: Projekt von Christos Dukakis, auf dem die Animation beruht
 $('viz-credit').addEventListener('click', async () => { try { await invoke('open_credit_page'); } catch (e) { alert(e); } });
-// Webseite des eingestellten Servers im Browser öffnen (Info-Tab, Weltkarte, Rangliste); data-server-tab wählt den Bereich
+// Webseite des eingestellten Servers im Browser öffnen (Info-Tab, Weltkarte, Teams); data-server-tab wählt den Bereich
 document.querySelectorAll('[data-server-tab]').forEach((b) => b.addEventListener('click', async () => {
   try { await invoke('open_server_page', { tab: b.dataset.serverTab || null }); } catch (e) { alert(e); }
 }));

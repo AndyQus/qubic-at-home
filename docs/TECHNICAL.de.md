@@ -6,7 +6,7 @@
 
 Zwei neue Teile, alles andere existiert bereits:
 
-1. **Computer-App** (Windows, Linux) steuert den offiziellen Miner des Pools qubic.li (qli-Client), zeigt Status, Rangliste und Karte und protokolliert Auszahlungen lokal.
+1. **Computer-App** (Windows, Linux) steuert den offiziellen Miner des Pools qubic.li (qli-Client), zeigt Status, Karte und Teams und protokolliert Auszahlungen lokal.
 2. **Server** liest bestätigte Arbeit beim Pool, Netzwerkzustand bei der Qubic-RPC und Kurse bei report.qubic.tools, und verteilt alles an die Apps.
 
 ```
@@ -276,7 +276,7 @@ Die Konsole schreibt in dieselben Dateien wie der Dienst; der Dienst liest Ände
 | Abweichungen | `server_status` liefert zusätzlich `differs` aus `settings::recipient_diff(PC, Server)`: `not_setup`, `recipient`, `split`, `developer`, `server`. Die Liste zeigt dann „≠ Dieser PC“ (gelb mit `followPc`, sonst grau, weil gewollt), die Detailansicht die Punkte. Kerne und Zeitplan zählen nicht. |
 | „So einrichten wie dieser PC“ | `setup_like_this_pc`: `POST /v1/setup` nur bei `settings::needs_registration` (Server nicht eingerichtet, anderer Modus oder Empfänger, anderer Qubic@home-Server, andere eigene Adresse), denn das erzeugt beim Server einen neuen Geräteschlüssel. Sonst nur `PUT /v1/settings` mit `alloc`, `dev_cores`, `dev_manual`, `dev_ask`, `gpu_target` (dazu `shares`/`support_dev` für ältere Dienste) und fehlender eigener Adresse, und nur bei Abweichung. Hat der Server weniger Kerne frei, kürzt er die weiteren Empfänger von hinten (kein Fehler). |
 | Profil „Dauerbetrieb“ | Voreinstellung auf Servern: immer rechnen, alle Kerne außer einem, keine Leerlauf-, Akku- oder Lasterkennung |
-| Rangliste | Jeder Rechner ist ein eigenes Gerät mit eigenem `alias` (Name beim Pool), zusammengefasst über das Profil: ab Werk das der Qubic-Adresse, siehe *Konto, Team und Projekte*. So rechnen alle für dieselbe öffentliche ID und bleiben beim Pool unterscheidbar. |
+| Zählung beim Server | Jeder Rechner ist ein eigenes Gerät mit eigenem `alias` (Name beim Pool), zusammengefasst über das Profil: ab Werk das der Qubic-Adresse, siehe *Konto, Team und Projekte*. So rechnen alle für dieselbe öffentliche ID und bleiben beim Pool unterscheidbar. |
 | Auszahlungen | Pro Adresse, nicht pro Rechner. Rechner, die für die Adresse dieses PCs rechnen, sind damit erfasst. Eigene Adressen nur auf anderen Rechnern werden hier nicht protokolliert. |
 
 ### Grenzen der ersten Version
@@ -330,6 +330,13 @@ Für den letzten Test eignet sich ein Container mit Ubuntu 24.04, systemd und SS
 - **Aktivität:** Leistung aller laufenden Rechner `R` (gleitend, 1,5 s) → `a = clamp((log10 R − 1) / 4, 0,05, 1)`; Anstöße je Sekunde `0,8 + 25·a^1,5` (250 it/s ≈ 6, 1.000 ≈ 9,6, 10.000 ≈ 17, 100.000 ≈ 26). Ein feuerndes Neuron schickt mit Wahrscheinlichkeit `0,28 + 0,4·a` je Nachbar einen Blitz (Laufzeit `80 ms + Abstand·2200`), das Ziel feuert beim Ankommen; Tiefe höchstens `2 + 3a`, Ruhezeit je Neuron 350 ms. Farbe je Anstoß: Rechner zufällig gewichtet nach Leistung.
 - **Lösungen** (Erkennung wie bei den Neuronen): Welle von einem zufälligen Neuron, Leuchtflecken und Blitze (alle Bahnen, 22 % des Geflechts) nach Abstand verzögert (1,8 s durch das ganze Bild), gold (`--viz-sol`); abgelehnt lila und schwächer. Nur wenn eine Fläche sichtbar ist.
 - **Sparsam:** Raum, Geflecht und Kugeln liegen vorgezeichnet auf einer eigenen Ebene (gedimmt über `opacity`); je Bild nur Blitze und Leuchtflecken. Blitze werden je Farbe und einer von 3 Helligkeitsstufen in einem `Path2D` gesammelt (drei Striche je Gruppe statt je Blitz). Höchstens 260 Blitze gleichzeitig (`calm`: 120, halb so viele Anstöße, 8 Bilder/s); `live` 20 Bilder/s; `still` und `prefers-reduced-motion` nur das ruhende Bild. Ist nichts aktiv, wird die kleine Fläche nicht neu gezeichnet. Am teuersten sind die Leuchtflecken (gemessen: ohne sie rund 3 Prozentpunkte weniger), deshalb klein und auf Bahnen sparsam. Gemessen in der Browser-Vorschau (Chromium headless ohne Grafikbeschleunigung, 1280 × 900, Hauptthread, 5 Durchgänge im Wechsel, Rechner nebenbei ausgelastet): Gehirn *Lebhaft* bestenfalls 3,4 %, Median 4,7 % eines Kerns; Neuronen im selben Lauf 2,8 % / 3,4 %; *Sparsam* rund 2–3 %, *Standbild* 0,1 %. Mit Grafikbeschleunigung deutlich weniger.
+
+## Aktualisierung der Server-Webseite
+
+- `load` in `server/public/index.html` fragt alle 15 Sekunden sechs Endpunkte ab (zusammen etwa 3 KB), nur solange die Seite sichtbar ist, und beim Zurückkehren sofort. Neu gezeichnet wird nur bei geänderten Werten; schlägt eine Abfrage fehl, bleibt ihr letzter Stand stehen.
+- `/health` liefert mit `page` eine Prüfsumme über `index.html`, `worldmap.js` und `guide.js`. Ändert sie sich, lädt sich eine offene Seite neu, auch bei gleicher Versionsnummer. Der Tab steht in der Adresse, die gewählte Sprache geht einmalig über `sessionStorage` mit.
+- Abfragen statt einer offenen Verbindung (SSE, WebSocket): Die Apps melden sich ohnehin nur einmal pro Minute, und der Server muss so keine Verbindungen halten.
+- Die App aktualisiert Weltkarte und Teams alle 30 Sekunden, solange die Ansicht offen ist.
 
 ## Anleitung auf der Server-Webseite
 

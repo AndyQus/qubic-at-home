@@ -329,7 +329,6 @@ html:not([data-vizstyle="neural"]) .viz-neural, html:not([data-vizstyle="neural"
 .wm-land .wm-on, .wm-dots .wm-on { fill: var(--accent); fill-opacity: var(--wm); }
 .wm-land path:hover, .wm-dots circle:hover { stroke: var(--muted); stroke-width: 1; }
 .map-privacy-row { display: flex; align-items: center; gap: 6px; padding: 6px 0 2px; }
-.server-link-row { display: flex; justify-content: flex-end; padding-top: 8px; }
 
 /* Meine Rechner */
 #d-dot { display: inline-block; vertical-align: middle; }

@@ -1,6 +1,6 @@
 [package]
 name = "qubic-at-home-agent"
-version = "0.0.5"
+version = "0.0.6"
 description = "Qubic@home – Dienst für Linux-Server ohne Bildschirm, fernsteuerbar aus der App"
 authors = ["andyqus"]
 edition = "2021"

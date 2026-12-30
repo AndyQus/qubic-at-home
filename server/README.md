@@ -104,7 +104,7 @@ Afterwards all apps and agent services pick up the new version automatically: th
 
 | Method and path | Content |
 | --- | --- |
-| `GET /health` | Is the server running? Which version (`version`), which pool adapter? |
+| `GET /health` | Is the server running? Which version (`version`), which build of the web page (`page`), which pool adapter? |
 | `GET /v1/network` | Epoch, tick, active addresses, tick quality (Qubic RPC) |
 | `GET /v1/price` | Current price in USD and EUR with sources |
 | `GET /v1/price/at?t=<unix>` | Price at a point in time (for payouts) |
