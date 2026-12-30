@@ -854,10 +854,14 @@ async function loadSettings() {
   try {
     const me = await invoke('profile');
     $('p-name').value = me.name || ''; $('p-map').checked = !!me.showOnMap;
+    // Gemeinsames Profil: Alles bleibt änderbar, das Gerät bekommt dann ein eigenes. Nur den Code erzeugt das andere Gerät.
     $('not-owner').hidden = me.isOwner;
-    ['p-name', 'p-team-pick', 'p-team', 'p-map', 'make-code'].forEach((id) => { $(id).disabled = !me.isOwner; });
+    $('make-code').disabled = !me.isOwner;
     await fillTeams(me.team);
-  } catch { /* noch nicht angemeldet oder Server nicht erreichbar */ }
+    profileShown = readProfile();
+    // Weicht das Land beim Server ab, gleicht das nächste Speichern es an (nur beim eigenen Profil)
+    if (me.isOwner && me.showOnMap) profileShown.country = me.country;
+  } catch { profileShown = readProfile(); /* noch nicht angemeldet oder Server nicht erreichbar */ }
   try { $('log').textContent = (await invoke('miner_log')).join('\n'); } catch { /* leer */ }
   try {
     const info = await invoke('app_info');
@@ -930,6 +934,26 @@ async function fillTeams(current) {
   $('p-team-new').hidden = true;
 }
 const creatingTeam = () => $('p-team-pick').selectedOptions[0]?.dataset.new === '1';
+
+// Name, Team und Karte gehen nur an den Server, wenn sie hier wirklich geändert wurden. Sonst bekäme ein Gerät mit
+// gemeinsamem Profil schon durch das Speichern anderer Einstellungen ein eigenes.
+let profileShown = null; // Stand beim Laden
+function readProfile() {
+  return { name: $('p-name').value.trim(), team: creatingTeam() ? $('p-team').value.trim() : $('p-team-pick').value, map: $('p-map').checked, country: $('p-country').value };
+}
+function profileChanges() {
+  if (!profileShown) return null; // Felder noch nicht geladen
+  const was = profileShown, is = readProfile(), body = {};
+  if (is.name && is.name !== was.name) body.name = is.name;
+  if (is.team !== was.team && (is.team || !creatingTeam())) body.team = is.team || null;
+  // Weltkarte: nur das Land
+  const changed = Object.keys(body).length > 0;
+  if (is.map !== was.map || (is.map && (changed || is.country !== was.country))) {
+    body.showOnMap = is.map;
+    if (is.map) body.country = is.country;
+  }
+  return Object.keys(body).length ? body : null;
+}
 $('p-team-pick').addEventListener('change', () => {
   $('p-team-new').hidden = !creatingTeam();
   if (creatingTeam()) $('p-team').focus();
@@ -965,6 +989,7 @@ $('s-gpu').addEventListener('change', syncGpu);
 
 $('save').addEventListener('click', async () => {
   const s = { ...state.settings };
+  const profileBody = profileChanges();
   s.threads = Number($('s-threads').value); s.two_stage = false; // „Zwei Stufen“ gibt es nicht mehr: der Regler gilt, sobald gerechnet wird
   s.gpu = $('s-gpu').checked; s.gpu_idle_only = $('s-gpu-idle').checked;
   s.gpu_pause_fullscreen = $('s-gpu-fullscreen').checked; s.gpu_wait_minutes = Number($('s-gpu-wait').value) || 10;
@@ -990,11 +1015,8 @@ $('save').addEventListener('click', async () => {
     $('split-error').hidden = false;
     return;
   }
-  if (!$('p-name').disabled) {
-    // Weltkarte: nur das Land
-    const body = { name: $('p-name').value || undefined, team: creatingTeam() ? ($('p-team').value.trim() || undefined) : ($('p-team-pick').value || null), showOnMap: $('p-map').checked };
-    if (body.showOnMap) body.country = $('p-country').value;
-    try { await invoke('update_profile', { body }); } catch (e) { alert(e); }
+  if (profileBody) {
+    try { await invoke('update_profile', { body: profileBody }); } catch (e) { alert(e); }
   }
   lang = state.settings.language; applyI18n(); fillCountries(); loadSettings();
   $('saved').hidden = false; setTimeout(() => { $('saved').hidden = true; }, 2000);

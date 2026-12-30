@@ -6,6 +6,8 @@ All parts (desktop app, agent, server, companion app) share a single version num
 
 ## [0.0.5] – 2026-12-30
 
+- **Name, team and country can be set freely on every PC:** until now only the first device of a Qubic address could change them; on all others the fields were locked, even after changing the recipient or reinstalling. Now an additional device first takes over the existing profile and gets its own as soon as you change something there. The profile of the other devices stays unchanged. With the transfer code, PCs with the same address share one profile again.
+- Saving other settings no longer overwrites the team if the server was unreachable when the settings were opened.
 - **Total performance on the server web page:** a new tile adds up the current performance (it/s, cores and graphics card) of all devices, and the *Teams* tab shows it per team in its own column, for privacy only when at least two members are computing. For this, the app and the service for rented servers report their current performance to the Qubic@home server once a minute, nothing else. Older app versions do not report it and are not included.
 - **Connected now** also counts rented servers running this version.
 - The two price tiles are gone from the server web page; the app still shows the price.

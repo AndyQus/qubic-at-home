@@ -117,9 +117,9 @@ Danach übernehmen alle Apps und Server-Dienste die Version selbst: Sie holen da
 | `GET /v1/miner` | Signiertes Miner-Verzeichnis: erlaubte qli-Client-Version mit SHA-256, `mandatory` (Pflicht-Update laut qli, optional). Mit `MINER_AUTO=on` und neuerer Version bei GitHub zusätzlich `latest {version, mandatory, files}` (nicht signiert, Herkunft prüft die App) |
 | `GET /v1/miner/status` | Nur zur Anzeige, nicht signiert: `approved {version, mandatory, auto}` (Version, die die Apps laden; `auto` = von GitHub übernommen), `latest {version, publishedAt, url, mandatory, notes, checkedAt}` (neueste bei GitHub), `updatePending` (neuere Version noch nicht freigegeben) |
 | `POST /v1/devices/register` | Gerät anmelden (`publicKey`, `mode`, `address` oder `projectId`) |
-| `GET /v1/me`, `PUT /v1/me` | Eigenes Profil lesen oder ändern (signiert). Weltkarte: `showOnMap` und `country` (zwei Großbuchstaben); Stadt und Koordinaten werden nicht angenommen. |
+| `GET /v1/me`, `PUT /v1/me` | Eigenes Profil lesen oder ändern (signiert). `isOwner: false`: Das Gerät nutzt noch das Profil eines anderen Geräts derselben Adresse; ändert es etwas, bekommt es ein eigenes, das andere bleibt unverändert. Weltkarte: `showOnMap` und `country` (zwei Großbuchstaben); Stadt und Koordinaten werden nicht angenommen. |
 | `PUT /v1/me/rate` | Aktuelle Leistung des Geräts melden (signiert): `{its}`, 0 bis 1.000.000. Nur der letzte Wert bleibt gespeichert. Von der App selbst gemeldet und deshalb nicht überprüfbar: nur zur Anzeige, nie für die Rangliste |
-| `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Profil auf einen neuen PC übertragen (signiert) |
+| `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Geräte derselben Adresse in einem Profil zusammenführen (signiert): Code vom Gerät, das das Profil verwaltet; danach verwaltet es das Gerät mit der Eingabe |
 
 Signierte Anfragen tragen die Kopfzeilen `x-device-id`, `x-timestamp` und `x-signature`. Signiert wird mit dem Ed25519-Schlüssel des Geräts über `METHODE\nPFAD\nZEITSTEMPEL\nTEXT`. Der Zeitstempel muss aktuell sein und immer größer werden.
 
@@ -140,7 +140,6 @@ npm test
 ## Noch offen
 
 - Adapter für qubic.li: Schnittstelle für bestätigte Arbeit pro Alias bei qubic.li anfragen.
-- Nachweis per Kleinstüberweisung, falls das erste Gerät einer Adresse verloren ist (bis dahin: Übertragungscode).
 - Zweite, unabhängige Kursquelle zur Kontrolle: report.qubic.tools und CoinGecko haben dieselbe Herkunft (Qubics Stats-Dienst bezieht von CoinGecko).
 
 ## Neue Projekte aufnehmen (auch per Pull Request)

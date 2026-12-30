@@ -72,7 +72,7 @@ At the bottom left of the navigation you can see your team, below it the install
 - **Settings** in five tabs:
   - *How much and when*: Cores, *Let the graphics card compute too* (off by default, below that the detected card) with *Graphics card only when I am not using the PC* (on by default), *Graphics card rests while a program runs full screen* (on by default) and *Waiting time before the graphics card starts* (10 minutes by default, 1 to 120), *When?*: Always (default), Only when I am not using the PC, or On a schedule. The set number of cores always applies whenever computing is active. *Minutes without input* (30 by default: how long nobody may have touched the mouse or keyboard before the app starts in "Only when I am not using the PC" mode; adjustable from 1 to 120), Pause on battery (2 minutes after the power cable is unplugged, so that briefly replugging does no harm) or at high load (when other programs have been busy for 3 minutes without a break; computing resumes after 1 calm minute; both pauses are off by default). While the miner is running, a new number of cores applies after about 20 seconds, so several changes in a row cause only one restart. Also adjustable: Prevent sleep while computing, Start with the computer and below it *Show the window right away* (on by default: when the app starts with Windows or Linux, the window appears immediately in front; without the tick it only runs as an icon next to the clock).
   - *Recipients*: recipients, cores for up to 2 more recipients, cores for the developer and which recipient the graphics card computes for.
-  - *Name, team and map*: public name, team, country and whether you are counted on the world map; transfer to a new PC. For team you choose from the list of all existing teams (with number of members) or "Create your own team …" and enter a new name. If you type an existing name with different capitalisation, you join the existing team.
+  - *Name, team and map*: public name, team, country and whether you are counted on the world map. You can enter these on every PC, see [Several PCs, one profile or several](#several-pcs-one-profile-or-several). For team you choose from the list of all existing teams (with number of members) or "Create your own team …" and enter a new name. If you type an existing name with different capitalisation, you join the existing team.
   - *Server*: address of the Qubic@home server, miner log.
   - *Info*: installed version, **Latest app version** (with the **Download** button when a newer version is available, which opens the download page on GitHub) and below that **Check now**, which immediately checks for a newer app version; separated by a line, the miner version (while updating "old → new"), **Latest version at qli** with "approved" or "not approved yet", the **Check now** button (fetches an approved new version immediately instead of waiting up to an hour) and **What do my it/s earn?** with the **Calculator at qubic.li** button (opens platform.qubic.li/earnings in the browser: enter the performance from the home page to see roughly what it earns per epoch, for you or for a project; an estimate by qubic.li, without electricity costs); after another line the server address (a click opens its web page in the browser: leaderboard, teams, featured projects and world map of all participants), server connection, processor, graphics card, **Animation** (buttons *Neurons* and *Brain*, *Brain* by default; takes effect immediately, without saving) and a button to the project page on GitHub (instructions, news, new versions, help). Below that, the box **Disclaimer and data sources** lists where the data shown in the app comes from (Qubic@home server, rpc.qubic.org, report.qubic.tools, European Central Bank, qubic.li, GitHub, Natural Earth) and notes that Qubic@home is an independent community project in beta, without guarantee and without financial or tax advice.
 
@@ -84,7 +84,17 @@ At the bottom left of the navigation you can see your team, below it the install
 
 ## New computer
 
-Enter the same Qubic address on the new computer. To bring your team along, the old computer shows you a short code that you type in on the new one.
+Enter the same Qubic address on the new computer. It then takes over the name, team and country already entered for this address.
+
+### Several PCs, one profile or several
+
+The Qubic address only determines where payouts go. Name, team and country belong to the device:
+
+- **Shared profile:** another PC with the same address first uses the existing profile. All these PCs count together in the leaderboard.
+- **Own profile:** on that PC, change the name, team, country or the world map checkbox under *Settings › Name, team and map* and click *Save*. It then appears as a separate participant in the leaderboard, the team and on the map. The other PCs keep their profile.
+- **Merging again:** on the PC whose name and team should apply, click *Create transfer code* and enter the code on the other PC within 15 minutes. Both need the same Qubic address. From then on, you change the shared profile on the PC where you entered the code.
+
+If you compute for a project, every PC always has its own profile. Rented servers have no input for name and team: if they compute for your address, they use the profile that was first entered for this address.
 
 ## Taxes (Germany only)
 

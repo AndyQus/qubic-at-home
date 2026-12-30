@@ -81,7 +81,7 @@ test('Ein Seed wird bei der Anmeldung abgelehnt', async () => {
   assert.match(r.body.error, /Seed/);
 });
 
-test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät darf nicht ändern', async () => {
+test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät übernimmt es oder bekommt ein eigenes', async () => {
   const a = newDevice();
   const r1 = await call('POST', '/v1/devices/register', { publicKey: a.x, mode: 'self', address: ADDR_A });
   assert.equal(r1.status, 200);
@@ -100,16 +100,51 @@ test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät darf nicht än
   const r2 = await call('POST', '/v1/devices/register', { publicKey: b.x, mode: 'self', address: ADDR_A });
   assert.equal(r2.body.isOwner, false);
   b.id = r2.body.deviceId;
-  const denied = await call('PUT', '/v1/me', { team: 'Fremdes Team' }, b);
-  assert.equal(denied.status, 403);
+  const me = async (dev) => {
+    const { name, team, showOnMap, country, isOwner } = (await call('GET', '/v1/me', undefined, dev)).body;
+    return { name, team, showOnMap, country, isOwner };
+  };
+  const profiles = () => db.prepare('SELECT COUNT(DISTINCT participant) AS n FROM devices WHERE address = ?').get(ADDR_A).n;
+  const shared = { name: 'Andy', team: 'Team Deutschland', showOnMap: true, country: 'DE' };
+  // Ohne eigenen Eintrag gilt das Profil der Adresse; Speichern ohne Änderung trennt nicht
+  assert.deepEqual(await me(b), { ...shared, isOwner: false });
+  assert.equal((await call('PUT', '/v1/me', shared, b)).body.isOwner, false);
+  assert.equal((await call('PUT', '/v1/me', { team: 'x' }, b)).status, 400);
+  assert.equal(profiles(), 1);
+  // Einen Code für das Profil erzeugt nur das Gerät, das es verwaltet: Die Adresse ist öffentlich
+  assert.equal((await call('POST', '/v1/me/transfer-code', {}, b)).status, 403);
 
-  // Übertragungscode: altes Gerät erzeugt ihn, neues Gerät übernimmt
+  // Eigener Eintrag: b bekommt ein eigenes Profil, das von a bleibt unverändert
+  const own = await call('PUT', '/v1/me', { name: 'Büro', team: 'Anderes Team' }, b);
+  assert.equal(own.status, 200, JSON.stringify(own.body));
+  assert.deepEqual(await me(b), { ...shared, name: 'Büro', team: 'Anderes Team', isOwner: true });
+  assert.deepEqual(await me(a), { ...shared, isOwner: true });
+  assert.equal(profiles(), 2);
+  await call('PUT', '/v1/me', { name: 'Büro 2' }, b);
+  assert.equal(profiles(), 2, 'weitere Änderungen legen kein neues Profil an');
+
+  // Übertragungscode: a erzeugt ihn, b gibt ihn ein. Danach ein gemeinsames Profil, b verwaltet es
   const code = await call('POST', '/v1/me/transfer-code', {}, a);
   assert.match(code.body.code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  const stranger = newDevice();
+  stranger.id = (await call('POST', '/v1/devices/register', { publicKey: stranger.x, mode: 'self', address: 'S'.repeat(60) })).body.deviceId;
+  assert.equal((await call('POST', '/v1/me/claim', { code: code.body.code }, stranger)).status, 400, 'andere Adresse');
+  const before = db.prepare('SELECT COUNT(*) AS n FROM participants').get().n;
   const claim = await call('POST', '/v1/me/claim', { code: code.body.code }, b);
-  assert.equal(claim.body.isOwner, true);
-  const nowDenied = await call('PUT', '/v1/me', { team: 'X Team' }, a);
-  assert.equal(nowDenied.status, 403);
+  assert.equal(claim.status, 200, JSON.stringify(claim.body));
+  assert.deepEqual(await me(b), { ...shared, isOwner: true });
+  assert.deepEqual(await me(a), { ...shared, isOwner: false });
+  assert.equal(profiles(), 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM participants').get().n, before - 1, 'das verlassene Profil ist weg');
+
+  // Umgekehrt: a trennt sich, b wechselt in dessen Profil. Das alte Profil geht an das verbliebene dritte Gerät
+  const c = newDevice();
+  c.id = (await call('POST', '/v1/devices/register', { publicKey: c.x, mode: 'self', address: ADDR_A })).body.deviceId;
+  await call('PUT', '/v1/me', { name: 'Neu' }, a);
+  const code2 = (await call('POST', '/v1/me/transfer-code', {}, a)).body.code;
+  assert.equal((await call('POST', '/v1/me/claim', { code: code2 }, b)).body.name, 'Neu');
+  assert.deepEqual(await me(c), { ...shared, isOwner: true });
+  assert.deepEqual(await me(a), { ...shared, name: 'Neu', isOwner: false });
 });
 
 test('Teams: vorhandene Teams werden aufgelistet, gleiche Namen in anderer Schreibweise zusammengeführt', async () => {
@@ -644,6 +679,17 @@ test('Leistung: Summe gesamt und je Team, nur signiert, nur gültige und frische
     assert.equal(h[0].hour % 3600, 0);
     assert.deepEqual([h[0].samples, Math.round(h[0].its_sum), h[0].devices_sum], [2, 257, 8]);
     assert.equal(recordHistory(own, t0 + 86400), false, 'ohne frische Meldung kein Eintrag');
+    // Eigene Teams auf zwei Geräten derselben Adresse: weiter eine Person, auch als Differenz zur Gesamtleistung
+    own.prepare('UPDATE devices SET rate_its = 4 WHERE device_id = ?').run(c.id);
+    await call('PUT', '/v1/me/rate', { its: 1 }, e);
+    const rates = () => Object.fromEntries([...teams(own).teams, teams(own).anonymous].map((x) => [x.name, x.its]));
+    assert.deepEqual(rates(), { 'Team Germany': 124, Anonymous: 8 });
+    await call('PUT', '/v1/me', { team: 'Zweites Team' }, a2);
+    own.prepare('UPDATE devices SET rate_its = 0 WHERE device_id = ?').run(c.id);
+    assert.deepEqual(rates(), { 'Team Germany': null, 'Zweites Team': null, Anonymous: null });
+    await call('PUT', '/v1/me', { team: 'Team Germany' }, a2);
+    assert.deepEqual(rates(), { 'Team Germany': null, Anonymous: null }, 'zwei Profile, aber nur eine Person');
+    own.prepare('UPDATE devices SET rate_at = NULL, rate_its = NULL WHERE device_id = ?').run(e.id);
     // Meldung älter als 5 Minuten: Gerät ist aus und zählt nicht mehr
     own.prepare('UPDATE devices SET rate_at = rate_at - 400 WHERE device_id = ?').run(a.id);
     assert.deepEqual(await total(), { its: 27, devices: 3 });

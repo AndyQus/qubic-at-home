@@ -35,13 +35,21 @@ export function leaderboard(db, { by = 'person', epoch, limit = 100 } = {}) {
 
 // Aktuelle Leistung je Team (Schlüssel null: ohne Team); es fehlt, wer nichts meldet (z. B. ältere App-Versionen).
 // Privatsphäre: Rechnet in einem Team gerade nur eine Person, wäre die Summe ihre persönliche Leistung, also fehlt es.
-// Ist das nur bei einem Team so, ließe sie sich als Gesamtleistung minus alle anderen Teams ausrechnen. Dann fehlt
-// zusätzlich das kleinste sichtbare Team, sodass die Differenz immer mehrere Personen umfasst.
+// Gehören alle fehlenden Teams derselben Person, ließe sie sich als Gesamtleistung minus alle anderen Teams ausrechnen.
+// Dann fehlt zusätzlich das kleinste sichtbare Team, sodass die Differenz immer mehrere Personen umfasst.
+// Geräte mit gleicher Adresse zählen dafür als eine Person, auch wenn sie eigene Profile oder Teams haben.
 function teamRates(db) {
-  const rows = db.prepare(`SELECT p.team AS team, SUM(d.rate_its) AS its, COUNT(DISTINCT CASE WHEN d.rate_its > 0 THEN p.key END) AS computing
-      FROM devices d JOIN participants p ON p.key = d.participant WHERE d.rate_at >= ? GROUP BY p.team ORDER BY its`).all(now() - RATE_SECONDS);
-  const hidden = rows.filter((r) => r.computing === 1);
-  if (hidden.length === 1) hidden.push(rows.find((r) => r.computing > 1));
+  const byTeam = new Map();
+  for (const d of db.prepare(`SELECT p.team AS team, d.rate_its AS its, CASE d.mode WHEN 'self' THEN d.address ELSE d.device_id END AS person
+      FROM devices d JOIN participants p ON p.key = d.participant WHERE d.rate_at >= ?`).all(now() - RATE_SECONDS)) {
+    if (!byTeam.has(d.team)) byTeam.set(d.team, { team: d.team, its: 0, computing: new Set() });
+    const r = byTeam.get(d.team);
+    r.its += d.its;
+    if (d.its > 0) r.computing.add(d.person);
+  }
+  const rows = [...byTeam.values()].sort((a, b) => a.its - b.its);
+  const hidden = rows.filter((r) => r.computing.size === 1);
+  if (new Set(hidden.flatMap((r) => [...r.computing])).size === 1) hidden.push(rows.find((r) => r.computing.size > 1));
   return new Map(rows.filter((r) => !hidden.includes(r)).map((r) => [r.team, round1(r.its)]));
 }
 

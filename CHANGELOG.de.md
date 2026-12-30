@@ -6,6 +6,8 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 ## [0.0.5] – 2026-12-30
 
+- **Name, Team und Land auf jedem PC frei wählbar:** Bisher konnte nur das erste Gerät einer Qubic-Adresse sie ändern, auf allen anderen waren die Felder gesperrt, auch nach einem Wechsel des Empfängers oder einer Neuinstallation. Jetzt übernimmt ein weiteres Gerät zunächst das vorhandene Profil und bekommt ein eigenes, sobald du dort etwas änderst. Das Profil der anderen Geräte bleibt dabei unverändert. Mit dem Übertragungscode nutzen PCs mit derselben Adresse wieder ein gemeinsames Profil.
+- Das Speichern anderer Einstellungen überschreibt das Team nicht mehr, wenn der Server beim Öffnen der Einstellungen nicht erreichbar war.
 - **Gesamtleistung auf der Server-Webseite:** Eine neue Kachel zählt die aktuelle Leistung (it/s, Kerne und Grafikkarte) aller Geräte zusammen, und der Tab *Teams* zeigt sie je Team in einer eigenen Spalte, zum Schutz der Privatsphäre erst ab zwei Mitgliedern, die gerade rechnen. Dafür melden die App und der Dienst für gemietete Server dem Qubic@home-Server einmal pro Minute ihre aktuelle Leistung, sonst nichts. Ältere App-Versionen melden sie nicht und fehlen in der Summe.
 - **Gerade verbunden** zählt auch gemietete Server mit dieser Version.
 - Die beiden Kurs-Kacheln auf der Server-Webseite sind entfallen; die App zeigt den Kurs weiter.

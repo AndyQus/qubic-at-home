@@ -117,9 +117,9 @@ Afterwards all apps and agent services pick up the new version automatically: th
 | `GET /v1/miner` | Signed miner directory: allowed qli client version with SHA-256, `mandatory` (mandatory update according to qli, optional). With `MINER_AUTO=on` and a newer version at GitHub additionally `latest {version, mandatory, files}` (unsigned, origin checked by the app) |
 | `GET /v1/miner/status` | For display only, not signed: `approved {version, mandatory, auto}` (version the apps load; `auto` = taken over from GitHub), `latest {version, publishedAt, url, mandatory, notes, checkedAt}` (latest at GitHub), `updatePending` (newer version not yet released) |
 | `POST /v1/devices/register` | Register a device (`publicKey`, `mode`, `address` or `projectId`) |
-| `GET /v1/me`, `PUT /v1/me` | Read or update own profile (signed). World map: `showOnMap` and `country` (two uppercase letters); cities and coordinates are not accepted. |
+| `GET /v1/me`, `PUT /v1/me` | Read or update own profile (signed). `isOwner: false`: the device still uses the profile of another device with the same address; if it changes something, it gets its own and the other one stays unchanged. World map: `showOnMap` and `country` (two uppercase letters); cities and coordinates are not accepted. |
 | `PUT /v1/me/rate` | Report the current performance of the device (signed): `{its}`, 0 to 1,000,000. Only the latest value is kept. Reported by the app itself and therefore not verifiable: for display only, never for the leaderboard |
-| `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Transfer profile to a new PC (signed) |
+| `POST /v1/me/transfer-code`, `POST /v1/me/claim` | Bring devices of the same address into one profile (signed): code from the device that manages the profile; afterwards the device where it was entered manages it |
 
 Signed requests carry the headers `x-device-id`, `x-timestamp`, and `x-signature`. Signed over `METHOD\nPATH\nTIMESTAMP\nBODY` with the device's Ed25519 key. The timestamp must be current and always increasing.
 
@@ -140,7 +140,6 @@ npm test
 ## Open items
 
 - Adapter for qubic.li: request the interface for confirmed work per alias from qubic.li.
-- Proof via micro-transfer if the first device for an address is lost (until then: transfer code).
 - Second independent price source as a cross-check: report.qubic.tools and CoinGecko share the same upstream (Qubic's stats service sources from CoinGecko).
 
 ## Adding new projects (also via pull request)

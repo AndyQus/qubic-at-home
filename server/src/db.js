@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS participants (
-  key          TEXT PRIMARY KEY,           -- Qubic-Adresse (Modus "self") oder Geräte-ID
+  key          TEXT PRIMARY KEY,           -- Qubic-Adresse (Modus "self"), Geräte-ID (Projekt) oder UUID (eigenes Profil eines weiteren Geräts)
   owner_device TEXT NOT NULL,              -- nur dieses Gerät darf das Profil ändern
   name         TEXT,
   team         TEXT,
