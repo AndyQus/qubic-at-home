@@ -266,7 +266,15 @@ fn print_status(dir: &std::path::Path) {
     if alive {
         let reason = st["reason"].as_str().unwrap_or("");
         let running = st["running"].as_bool().unwrap_or(false);
-        let text = if reason == "status.running" && !running { "will rechnen, Miner läuft noch nicht (siehe Fehler)" } else { reason_text(reason) };
+        // Die Kerne rechnen, aber der erste Auftrag ist noch nicht fertig: Bis dahin hat der qli-Client keinen Messwert
+        let first_job = reason == "status.running"
+            && st["cpu_rate"].is_null()
+            && st["parts"].as_array().is_some_and(|l| l.iter().any(|p| p["gpu"] != true && p["state"] == "working"));
+        let text = match (reason, running) {
+            ("status.running", false) => "will rechnen, Miner läuft noch nicht (siehe Fehler)",
+            _ if first_job => "rechnet, erster Messwert meist nach 20 bis 25 Minuten",
+            _ => reason_text(reason),
+        };
         println!("Zustand:     {text}");
         println!("Kerne:       {} (eingestellt: {})", st["threads"].as_u64().unwrap_or(0), s.threads);
         if s.gpu {
@@ -332,7 +340,7 @@ fn duration(seconds: u64) -> String {
 fn reason_text(key: &str) -> &str {
     match key {
         "status.running" => "rechnet",
-        "status.waiting_pool" => "läuft, in der Warteschlange bei qubic.li (0 it/s)",
+        "status.waiting_pool" => "läuft, in der Warteschlange bei qubic.li",
         "status.no_gateway" => "läuft, kein Platz beim Verteiler von qubic.li (voll oder nicht erreichbar)",
         "status.waiting_pool_long" => "läuft, seit über 30 Min. keine Arbeit vom Pool: Einstellungen im qubic.li-Konto prüfen (z. B. Modus des Tokens)",
         "status.split" => "Aufteilung geändert",

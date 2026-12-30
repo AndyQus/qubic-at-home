@@ -183,26 +183,52 @@ impl LoadMeter {
         list.sort();
         list
     }
+
+    /// Nutzen die Rechenprozesse `workers` die CPU? Stand der letzten Messung von `other_load`, alle zusammen.
+    pub fn busy(&self, workers: &[(u32, String)]) -> bool {
+        let usage = |pid: u32| self.sys.process(sysinfo::Pid::from_u32(pid)).map_or(0.0, |p| p.cpu_usage());
+        workers.iter().map(|(pid, _)| usage(*pid)).sum::<f32>() >= BUSY_PERCENT
+    }
 }
+
+/// Ab dieser CPU-Nutzung (Prozent eines Kerns, alle Rechenprozesse eines Miners zusammen) gilt: Er rechnet. Wartende
+/// Rechenprozesse liegen bei 0, rechnende bei fast 100 je freigegebenem Kern (gemessen mit qli 3.14.1.0). Bewusst
+/// niedrig, denn der Miner läuft mit niedriger Priorität und bekommt neben anderen Programmen oft nur wenig.
+const BUSY_PERCENT: f32 = 10.0;
 
 /// Was die Rechenprozesse gerade tun, aus Sicht der App. Nur Wechsel kommen ins Protokoll.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum WorkState {
-    /// Der Pool hat Arbeit geschickt (Momentanwert über 0)
+    /// Der Miner rechnet (Kerne: die Rechenprozesse nutzen die CPU; Grafikkarte: Momentanwert über 0)
     Working,
-    /// Rechenprozesse laufen, der Pool schickt gerade nichts (0 it/s)
+    /// Rechenprozesse laufen, haben aber gerade nichts zu tun
     WaitingForPool,
     /// Der Client läuft, aber kein Rechenprozess (er startet sie normalerweise selbst neu)
     NoWorker,
 }
 
-/// Zustand aus Momentanleistung und Zahl der Rechenprozesse. Ohne Leistungszeile (gerade gestartet) None.
-pub fn work_state(rate: Option<f64>, workers: usize) -> Option<WorkState> {
+/// Zustand aus CPU-Nutzung, Momentanleistung und Zahl der Rechenprozesse. Ohne Leistungszeile (gerade gestartet) None,
+/// außer es wird schon gerechnet.
+///
+/// Kerne (`busy` bekannt): Es zählt nur, ob die Rechenprozesse die CPU nutzen. Die it/s taugen dafür nicht: Der Client
+/// meldet nach dem Start 0, bis der erste Auftrag fertig ist (meist 20 bis 25 Minuten), und danach den letzten Wert
+/// weiter, auch wenn der nächste Auftrag noch fehlt.
+/// Grafikkarte (`busy` None): Dort kommen Werte sofort, also entscheidet die Momentanleistung.
+pub fn work_state(rate: Option<f64>, workers: usize, busy: Option<bool>) -> Option<WorkState> {
+    if busy == Some(true) {
+        return Some(WorkState::Working);
+    }
     match rate? {
-        r if r > 0.0 => Some(WorkState::Working),
+        r if busy.is_none() && r > 0.0 => Some(WorkState::Working),
         _ if workers == 0 => Some(WorkState::NoWorker),
         _ => Some(WorkState::WaitingForPool),
     }
+}
+
+/// Leistung der Kerne für die Anzeige. 0 it/s heißt nur beim Warten wirklich „nichts“; rechnet der Miner (oder startet
+/// er gerade), gibt es noch keinen Messwert: None, die Oberfläche zeigt „–“.
+pub fn shown_cpu_rate(rate: Option<f64>, state: Option<WorkState>) -> Option<f64> {
+    rate.filter(|r| *r > 0.0 || matches!(state, Some(WorkState::WaitingForPool | WorkState::NoWorker)))
 }
 
 #[cfg(test)]
@@ -211,10 +237,48 @@ mod work_tests {
 
     #[test]
     fn work_state_from_rate_and_workers() {
-        assert_eq!(work_state(None, 2), None, "noch keine Leistungszeile");
-        assert_eq!(work_state(Some(2611.0), 1), Some(WorkState::Working));
-        assert_eq!(work_state(Some(0.0), 2), Some(WorkState::WaitingForPool));
-        assert_eq!(work_state(Some(0.0), 0), Some(WorkState::NoWorker));
+        // Grafikkarte: nach der Momentanleistung
+        assert_eq!(work_state(None, 2, None), None, "noch keine Leistungszeile");
+        assert_eq!(work_state(Some(2611.0), 1, None), Some(WorkState::Working));
+        assert_eq!(work_state(Some(0.0), 2, None), Some(WorkState::WaitingForPool));
+        assert_eq!(work_state(Some(0.0), 0, None), Some(WorkState::NoWorker));
+    }
+
+    #[test]
+    fn cpu_work_state_follows_the_cpu_not_the_rate() {
+        assert_eq!(work_state(Some(0.0), 2, Some(true)), Some(WorkState::Working), "erster Auftrag, noch kein Messwert");
+        assert_eq!(work_state(None, 2, Some(true)), Some(WorkState::Working));
+        assert_eq!(work_state(Some(3.0), 2, Some(true)), Some(WorkState::Working));
+        assert_eq!(work_state(Some(3.0), 1, Some(false)), Some(WorkState::WaitingForPool), "alter Messwert, CPU ruht");
+        assert_eq!(work_state(Some(0.0), 1, Some(false)), Some(WorkState::WaitingForPool));
+        assert_eq!(work_state(Some(3.0), 0, Some(false)), Some(WorkState::NoWorker));
+        assert_eq!(work_state(None, 1, Some(false)), None, "gerade gestartet");
+    }
+
+    #[test]
+    fn zero_is_shown_only_while_waiting() {
+        assert_eq!(shown_cpu_rate(Some(0.0), Some(WorkState::Working)), None);
+        assert_eq!(shown_cpu_rate(Some(0.0), None), None, "gerade gestartet");
+        assert_eq!(shown_cpu_rate(Some(3.0), Some(WorkState::Working)), Some(3.0));
+        assert_eq!(shown_cpu_rate(Some(0.0), Some(WorkState::WaitingForPool)), Some(0.0));
+        assert_eq!(shown_cpu_rate(None, Some(WorkState::Working)), None);
+    }
+
+    /// Echte Messung: Der eigene Testprozess rechnet auf einem Kern, ein unbekannter Prozess nicht.
+    #[test]
+    fn busy_measures_the_cpu_use_of_the_processes() {
+        let mut load = LoadMeter::new();
+        let dir = std::env::temp_dir().join("ah-kein-miner-ordner");
+        load.other_load(&dir);
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(600);
+        let mut x = 0u64;
+        while std::time::Instant::now() < end {
+            x = std::hint::black_box(x.wrapping_mul(31).wrapping_add(7));
+        }
+        load.other_load(&dir);
+        assert!(load.busy(&[(std::process::id(), "test".into())]));
+        assert!(!load.busy(&[(u32::MAX - 1, "weg".into())]));
+        assert!(!load.busy(&[]));
     }
 }
 

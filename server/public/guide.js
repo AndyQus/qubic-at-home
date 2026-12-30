@@ -151,7 +151,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
       + S('home', row(`
         <p>Die Startseite zeigt, was dein PC gerade tut:</p><ul class="g-list">
           <li><b>Rechnet gerade</b> und die Zahl der Kerne. Mit <b>CPU pausieren</b> hältst du kurz an.</li>
-          <li><b>Leistung</b> in it/s. Steht sie zeitweise bei 0, ist das normal: Der Pool verteilt die Arbeit in Schüben.</li>
+          <li><b>Leistung</b> in it/s. Nach dem Start dauert es bei den Kernen meist 20 bis 25 Minuten bis zum ersten Messwert, gerechnet wird schon vorher.</li>
           <li><b>Kerne</b> mit dem Stromverbrauch von Prozessor und Nvidia-Grafikkarte in <b>Watt</b>, falls dein PC ihn meldet. An der Steckdose ist es mehr.</li>
           <li><b>Deine Lösungen</b> in dieser Epoche. Eine Epoche dauert eine Woche und beginnt mittwochs um 12:00 Uhr UTC neu.</li>
           <li><b>Kurs</b> von QUBIC in Dollar und Euro.</li></ul>
@@ -192,7 +192,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <details class="g-faq"><summary>Brauche ich ein Konto bei qubic.li?</summary><p>Nein. Der Miner rechnet im Pool von qubic.li, und qubic.li zahlt direkt an deine Qubic-Adresse aus. Ein Konto ist freiwillig.</p></details>
         <details class="g-faq"><summary>Wo bekomme ich eine Qubic-Adresse?</summary><p>Mit einer Qubic-Wallet. Die Wallet zeigt dir deine öffentliche ID (60 Großbuchstaben). Nur diese ID trägst du in Qubic@home ein, niemals den Seed.</p></details>
         <details class="g-faq"><summary>Mein Computer wird nicht unterstützt</summary><p>Der Prozessor muss AVX2 beherrschen. Du kannst die Einrichtung trotzdem abschließen und von diesem PC aus andere Rechner oder Server steuern.</p></details>
-        <details class="g-faq"><summary>Steht die Leistung oft bei 0?</summary><p>Das ist normal. Der Pool verteilt die Arbeit in Schüben, dazwischen wartet der Miner, ohne Strom zu verbrauchen. Stand Ende Dezember 2026 sind die Pausen länger als sonst: Laut qubic.li lässt sich mit dem aktuellen Qubic-Algorithmus kaum sinnvoll minen, weil das Endergebnis weitgehend vom Zufall abhängt. Es kommt aber immer wieder Arbeit, und dein PC rechnet dann von selbst weiter.</p></details>
+        <details class="g-faq"><summary>Steht die Leistung bei 0?</summary><p>Nach dem Start ist das normal: Dein PC rechnet meist schon, aber der erste Messwert kommt bei den Kernen erst, wenn der erste Auftrag fertig ist, meist nach 20 bis 25 Minuten. App 0.0.5 zeigt in dieser Zeit noch „in der Warteschlange“. Lass den Miner einfach laufen. Später kann er auch wirklich warten: Der Pool verteilt die Arbeit in Schüben, und dazwischen ruht der Miner, ohne Strom zu verbrauchen. Stand Ende Dezember 2026 sind die Pausen länger als sonst: Laut qubic.li lässt sich mit dem aktuellen Qubic-Algorithmus kaum sinnvoll minen, weil das Endergebnis weitgehend vom Zufall abhängt. Es kommt aber immer wieder Arbeit, und dein PC rechnet dann von selbst weiter.</p></details>
         <p>Mehr Antworten im <a href="${HANDBOOK.de}" target="_blank" rel="noopener">Benutzerhandbuch</a>.</p>`)
       + S('remove', `
         <div class="g-cols">
@@ -279,7 +279,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
       + S('home', row(`
         <p>The home page shows what your PC is doing:</p><ul class="g-list">
           <li><b>Computing</b> and the number of cores. <b>Pause CPU</b> stops it for a while.</li>
-          <li><b>Performance</b> in it/s. If it is at 0 from time to time, that is normal: the pool hands out work in bursts.</li>
+          <li><b>Performance</b> in it/s. After a start the first reading for the cores usually takes 20 to 25 minutes; your PC is already computing before that.</li>
           <li><b>Cores</b> with the power draw of the processor and an Nvidia graphics card in <b>watts</b>, if your PC reports it. The wall socket shows more.</li>
           <li><b>Your solutions</b> in this epoch. An epoch lasts one week and restarts every Wednesday at 12:00 UTC.</li>
           <li><b>Price</b> of QUBIC in dollars and euros.</li></ul>
@@ -320,7 +320,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         <details class="g-faq"><summary>Do I need a qubic.li account?</summary><p>No. The miner computes in the qubic.li pool, and qubic.li pays directly to your Qubic address. An account is optional.</p></details>
         <details class="g-faq"><summary>Where do I get a Qubic address?</summary><p>With a Qubic wallet. The wallet shows your public ID (60 capital letters). Only enter this ID in Qubic@home, never the seed.</p></details>
         <details class="g-faq"><summary>My computer is not supported</summary><p>The processor must support AVX2. You can still finish the setup and control other computers or servers from this PC.</p></details>
-        <details class="g-faq"><summary>Performance is often at 0?</summary><p>That is normal. The pool hands out work in bursts; in between the miner waits without using power. As of late December 2026 the breaks are longer than usual: according to qubic.li, meaningful mining is hardly possible with the current Qubic algorithm, because the final result is largely random. Work still keeps coming in from time to time, and your PC then resumes computing by itself.</p></details>
+        <details class="g-faq"><summary>Performance is at 0?</summary><p>After a start that is normal: your PC is usually already computing, but the first reading for the cores only appears once the first job is finished, usually after 20 to 25 minutes. App 0.0.5 still says "in the queue" during that time. Just leave the miner running. Later it may also really be waiting: the pool hands out work in bursts, and in between the miner rests without using power. As of late December 2026 the breaks are longer than usual: according to qubic.li, meaningful mining is hardly possible with the current Qubic algorithm, because the final result is largely random. Work still keeps coming in from time to time, and your PC then resumes computing by itself.</p></details>
         <p>More answers in the <a href="${HANDBOOK.en}" target="_blank" rel="noopener">user guide</a>.</p>`)
       + S('remove', `
         <div class="g-cols">

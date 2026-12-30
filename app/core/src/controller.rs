@@ -13,8 +13,9 @@ pub struct PartStatus {
     pub gpu: bool,
     /// Kerne dieses Miners (Grafikkarte: 0)
     pub threads: u32,
+    /// Leistung; None, solange der Client noch keinen Messwert hat (Kerne: bis der erste Auftrag fertig ist)
     pub rate: Option<f64>,
-    /// "working" (Pool schickt Arbeit), "waiting"/"waiting_long" (wartet auf Arbeit), "no_gateway" (keine Verbindung
+    /// "working" (rechnet), "waiting"/"waiting_long" (wartet auf Arbeit), "no_gateway" (keine Verbindung
     /// zum Verteiler von qubic.li), "no_worker"; None: gerade gestartet
     pub state: Option<String>,
     /// Sekunden ohne Arbeit vom Pool (auch über Neustarts des Miners hinweg); None, solange er rechnet oder startet
@@ -35,7 +36,7 @@ pub struct Status {
     pub gpu_reason: Option<String>,
     /// Leistung gesamt (Kerne + Grafikkarte)
     pub rate: Option<f64>,
-    /// Leistung der Kerne
+    /// Leistung der Kerne; None auch, solange sie rechnen, aber noch kein Messwert da ist
     pub cpu_rate: Option<f64>,
     /// Leistung der Grafikkarte
     pub gpu_rate: Option<f64>,

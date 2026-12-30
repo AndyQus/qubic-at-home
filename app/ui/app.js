@@ -143,8 +143,10 @@ function sinceText(key, seconds) {
   const timed = window.I18N.de[`${key}_since`];
   return timed && seconds >= 60 ? t(`${key}_since`).replace('{time}', fmtMinutes(Math.floor(seconds / 60))) : t(key);
 }
+// Die Kerne rechnen, aber der erste Auftrag ist noch nicht fertig: Bis dahin hat der qli-Client keinen Messwert
+const firstJob = (st) => st?.reason === 'status.running' && st.cpu_rate == null && (st.parts || []).some((p) => !p.gpu && p.state === 'working');
 // Zustand eines Rechners als Text
-const reasonText = (st) => sinceText(st?.reason || 'status.starting', st?.waiting_seconds);
+const reasonText = (st) => (firstJob(st) ? t('status.first_job') : sinceText(st?.reason || 'status.starting', st?.waiting_seconds));
 
 // „Heute gerechnet: 3 Std 10 Min von 4 Std“; vor der ersten Minute und nach Mitternacht leer
 function todayText(day) {
@@ -174,7 +176,7 @@ function renderStatus(st) {
   $('v-today').textContent = todayText(st.today);
   $('v-rate').textContent = st.rate != null ? `${fmtNum(Math.round(st.rate))} it/s` : '–';
   // Rechnet die Grafikkarte, steht unter der Gesamtleistung, was von wem kommt
-  $('v-rate-note').textContent = st.gpu ? `${t('start.cores_short')} ${fmtNum(Math.round(st.cpu_rate || 0))} · ${t('start.gpu')} ${fmtNum(Math.round(st.gpu_rate || 0))} it/s` : '';
+  $('v-rate-note').textContent = st.gpu ? `${t('start.cores_short')} ${st.threads && st.cpu_rate == null ? '–' : fmtNum(Math.round(st.cpu_rate || 0))} · ${t('start.gpu')} ${fmtNum(Math.round(st.gpu_rate || 0))} it/s` : '';
   renderSpark();
   // Gleiche Zahl wie im Vergleich mit dem Netzwerk (Kacheln der Aufgabe des Netzwerks)
   const own = ownTally(networkEpoch());

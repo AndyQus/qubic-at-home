@@ -47,9 +47,11 @@ Version 1 arbeitet nur mit dem Pool **qubic.li**. Dort reicht eine Qubic-Adresse
 
 Qubic@home ist ein unabhängiges Community-Projekt, kostenlos und quelloffen, und kein offizielles Produkt von Qubic oder einem Pool.
 
-## Warum der Miner manchmal keine Arbeit hat
+## Warum der Miner manchmal 0 it/s zeigt
 
-Der Miner rechnet nur, wenn der Pool qubic.li ihm Aufgaben schickt. Dazwischen wartet er und zeigt 0 it/s. Das ist normal und kein Fehler der App oder deines PCs.
+**Nach dem Start** rechnet der Miner meist schon, obwohl der qli-Client noch 0 it/s meldet: Den ersten Messwert gibt es erst, wenn der erste Auftrag fertig ist, bei den Kernen meist nach 20 bis 25 Minuten. Einfach laufen lassen, ein Neustart unterbricht den Auftrag.
+
+**Zwischendurch** kann der Miner auch wirklich warten: Er rechnet nur, wenn der Pool qubic.li ihm Aufgaben schickt. Beides ist normal und kein Fehler der App oder deines PCs.
 
 **Stand Ende Dezember 2026** sind die Pausen länger als sonst. Laut qubic.li lässt sich mit dem aktuellen Qubic-Algorithmus kaum sinnvoll minen, weil das Endergebnis weitgehend vom Zufall abhängt. Mitmachen funktioniert trotzdem: Es kommt immer wieder Arbeit, und die App rechnet dann von selbst weiter. Mehr dazu in den [häufigen Fragen](docs/USER-GUIDE.de.md#häufige-fragen).
 

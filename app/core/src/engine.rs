@@ -369,6 +369,10 @@ pub fn manifest_interval(now: chrono::DateTime<chrono::Utc>) -> Duration {
 /// Beim Start meldet der Client schon 0 it/s, bevor seine Rechenprozesse laufen: das soll nicht als Fehler erscheinen.
 const WORK_STATE_TICKS: u8 = 3;
 
+/// Bei den Kernen gilt „wartet“ erst nach einer Minute Ruhe der CPU: Zwischen zwei Aufträgen steht sie kurz still
+/// (gemessen rund 10 Sekunden), und nach dem Start dauert es ein paar Sekunden, bis der erste Auftrag da ist.
+const CPU_REST_TICKS: u8 = 12;
+
 /// So viele Messungen (je 5 Sekunden, zusammen 30 Minuten) ohne Arbeit vom Pool, bis die App einen Hinweis gibt.
 /// Kurze Pausen sind bei qubic.li normal; so lange nicht. Dann liegt es meist an den Einstellungen im qubic.li-Konto
 /// (z. B. am Modus des Tokens), nicht am Rechner.
@@ -390,8 +394,10 @@ struct WorkWatch {
     /// PID des Clients, zu dem die gemerkten Rechenprozesse gehören
     client: Option<u32>,
     workers: Vec<(u32, String)>,
-    /// Geltender Zustand (nach `WORK_STATE_TICKS` Bestätigungen)
+    /// Geltender Zustand (nach `WORK_STATE_TICKS` Bestätigungen, „wartet“ bei den Kernen nach `CPU_REST_TICKS`)
     state: Option<monitor::WorkState>,
+    /// Bei der letzten Messung wurde gerechnet (zählt als Rechenzeit, ohne Bestätigung abzuwarten)
+    computing: bool,
     candidate: Option<monitor::WorkState>,
     seen: u8,
     /// Messungen ohne Arbeit vom Pool seit der letzten Arbeit. Übersteht Neustarts des Clients: Die App startet ihn
@@ -438,9 +444,10 @@ impl WorkWatch {
         (self.state == Some(monitor::WorkState::WaitingForPool)).then(|| u64::from(self.idle_ticks) * TICK_SECONDS)
     }
 
-    /// Neuer Messwert. `client` ist die PID des laufenden Clients (None: Miner läuft nicht). Ergebnis: Protokollzeilen
-    /// (auf Englisch, wenn `en`).
-    fn update(&mut self, client: Option<u32>, workers: &[(u32, String)], rate: Option<f64>, en: bool) -> Vec<String> {
+    /// Neuer Messwert. `client` ist die PID des laufenden Clients (None: Miner läuft nicht). `busy`: Nutzen seine
+    /// Rechenprozesse die CPU (nur Kerne, bei der Grafikkarte None, siehe `monitor::work_state`)? Ergebnis:
+    /// Protokollzeilen (auf Englisch, wenn `en`).
+    fn update(&mut self, client: Option<u32>, workers: &[(u32, String)], rate: Option<f64>, busy: Option<bool>, en: bool) -> Vec<String> {
         let mut lines = Vec::new();
         if client != self.client {
             // Miner (neu) gestartet oder angehalten: Das steht schon im Protokoll, hier von vorn beginnen
@@ -460,7 +467,8 @@ impl WorkWatch {
             lines.push(tr(en, format!("Rechenprozess beendet: {name} (PID {pid})"), format!("Worker process ended: {name} (PID {pid})")));
         }
         self.workers = workers.to_vec();
-        let now = monitor::work_state(rate, workers.len());
+        let now = monitor::work_state(rate, workers.len(), busy);
+        self.computing = now == Some(monitor::WorkState::Working);
         match now {
             Some(monitor::WorkState::Working) => self.idle_ticks = 0,
             Some(monitor::WorkState::WaitingForPool) => {
@@ -480,11 +488,23 @@ impl WorkWatch {
             self.seen = 0;
         }
         self.seen = self.seen.saturating_add(1);
-        if self.seen >= WORK_STATE_TICKS && now.is_some() && now != self.state {
+        let needed = if busy.is_some() && now == Some(monitor::WorkState::WaitingForPool) { CPU_REST_TICKS } else { WORK_STATE_TICKS };
+        if self.seen >= needed && now.is_some() && now != self.state {
             self.state = now;
             let n = workers.len();
             let r = rate.unwrap_or(0.0);
             lines.push(match now {
+                Some(monitor::WorkState::Working) if busy.is_some() && r > 0.0 => tr(en, format!("Miner rechnet: {r:.0} it/s"), format!("Miner is computing: {r:.0} it/s")),
+                Some(monitor::WorkState::Working) if busy.is_some() => tr(
+                    en,
+                    "Miner rechnet. Der erste Messwert kommt meist nach 20 bis 25 Minuten, bis dahin meldet der qli-Client 0 it/s".into(),
+                    "Miner is computing. The first reading usually appears after 20 to 25 minutes; until then the qli client reports 0 it/s".into(),
+                ),
+                Some(monitor::WorkState::WaitingForPool) if busy.is_some() => tr(
+                    en,
+                    format!("Keine Arbeit vom Pool: {n} Rechenprozess(e) laufen und warten auf Aufgaben (CPU ruht). Normal: qubic.li verteilt Arbeit in Schüben"),
+                    format!("No work from the pool: {n} worker process(es) running and waiting for tasks (CPU at rest). Normal: qubic.li hands out work in bursts"),
+                ),
                 Some(monitor::WorkState::Working) => tr(en, format!("Pool schickt Arbeit: {r:.0} it/s, {n} Rechenprozess(e)"), format!("Pool sends work: {r:.0} it/s, {n} worker process(es)")),
                 Some(monitor::WorkState::WaitingForPool) => tr(
                     en,
@@ -977,15 +997,16 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
             let run = miner.is_running();
             let pid = if run { miner.pid() } else { None };
             let workers = load.workers(&miner_dir, pid);
-            for line in cpu_lanes[i].watch.update(pid, &workers, miner.rate(), en) {
+            for line in cpu_lanes[i].watch.update(pid, &workers, miner.rate(), Some(load.busy(&workers)), en) {
                 miner.note(&line);
             }
             if let Some(line) = cpu_lanes[i].watch.update_link(link(&workers), en) {
                 miner.note(&line);
             }
             if run {
+                let rate = monitor::shown_cpu_rate(miner.rate(), cpu_lanes[i].watch.state);
                 cpu_threads += miner.threads;
-                cpu_rate = sum_opt(cpu_rate, miner.rate());
+                cpu_rate = sum_opt(cpu_rate, rate);
                 sols = add_sols(sols, miner.sols());
                 cpu_states.push(cpu_lanes[i].watch.state);
                 cpu_long_idle |= cpu_lanes[i].watch.long_idle();
@@ -998,7 +1019,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
                     target: slot_keys[i].clone().unwrap_or_default(),
                     gpu: false,
                     threads: miner.threads,
-                    rate: miner.rate(),
+                    rate,
                     state: cpu_lanes[i].watch.state_name(),
                     waiting_seconds: waiting,
                 });
@@ -1007,7 +1028,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         let gpu_run = gpu.is_running();
         let gpu_pid = if gpu_run { gpu.pid() } else { None };
         let gpu_workers = load.workers(&miner_dir, gpu_pid);
-        for line in gpu_lane.watch.update(gpu_pid, &gpu_workers, gpu.rate(), en) {
+        for line in gpu_lane.watch.update(gpu_pid, &gpu_workers, gpu.rate(), None, en) {
             gpu.note(&line);
         }
         if let Some(line) = gpu_lane.watch.update_link(link(&gpu_workers), en) {
@@ -1022,7 +1043,7 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
         let any = cpu_run || gpu_run;
         cpu_was_running = cpu_run;
         // Rechenzeit ist nur, was wirklich gerechnet wurde; Warten auf Arbeit vom Pool zählt nicht
-        let working = cpu_rate.unwrap_or(0.0) + gpu_rate.unwrap_or(0.0) > 0.0;
+        let working = cpu_lanes.iter().chain(std::iter::once(&gpu_lane)).any(|l| l.watch.computing);
         if working {
             cpus[0].with_tally(|t| t.add_seconds(elapsed));
         }
@@ -1152,29 +1173,68 @@ pub async fn payout_loop(core: std::sync::Arc<Core>, on_payout: impl Fn(u128) + 
 #[cfg(test)]
 mod tests {
     #[test]
+    fn cpu_counts_as_computing_before_the_first_rate() {
+        let w = [(10, "qli-worker-AVX2".to_string()), (11, "qli-worker-AVX2".to_string())];
+        let mut ww = WorkWatch::default();
+        // Erster Auftrag: 0 it/s, aber die CPU arbeitet
+        for _ in 0..WORK_STATE_TICKS - 1 {
+            ww.update(Some(1), &w, Some(0.0), Some(true), false);
+            assert!(ww.computing, "zählt sofort als Rechenzeit");
+        }
+        let l = ww.update(Some(1), &w, Some(0.0), Some(true), false);
+        assert!(l.len() == 1 && l[0].starts_with("Miner rechnet. Der erste Messwert"), "{l:?}");
+        for _ in 0..IDLE_WARN_TICKS + 5 {
+            assert!(ww.update(Some(1), &w, Some(0.0), Some(true), false).is_empty(), "kein Hinweis, solange gerechnet wird");
+        }
+        assert_eq!((ww.state_name().as_deref(), ww.waiting_seconds()), (Some("working"), None));
+        // Kurze Lücke zwischen zwei Aufträgen: Anzeige bleibt, Rechenzeit zählt nicht
+        for _ in 0..CPU_REST_TICKS - 1 {
+            assert!(ww.update(Some(1), &w, Some(3.0), Some(false), false).is_empty());
+            assert!(!ww.computing);
+        }
+        assert_eq!(ww.state_name().as_deref(), Some("working"));
+        assert!(ww.update(Some(1), &w, Some(3.0), Some(true), false).is_empty());
+        assert_eq!(ww.idle_ticks, 0);
+        // Eine Minute Ruhe: wartet, auch wenn der Client den alten Messwert weiter meldet
+        let mut l = Vec::new();
+        for _ in 0..CPU_REST_TICKS {
+            l = ww.update(Some(1), &w, Some(3.0), Some(false), false);
+        }
+        assert!(l[0].starts_with("Keine Arbeit vom Pool: 2 Rechenprozess(e)"), "{l:?}");
+        assert_eq!((ww.state_name().as_deref(), ww.waiting_seconds()), (Some("waiting"), Some(60)));
+        for _ in 0..WORK_STATE_TICKS {
+            l = ww.update(Some(1), &w, Some(3.0), Some(true), true);
+        }
+        assert_eq!(l, vec!["Miner is computing: 3 it/s".to_string()]);
+        // Miner angehalten: keine Rechenzeit mehr
+        ww.update(None, &[], None, Some(false), false);
+        assert!(!ww.computing);
+    }
+
+    #[test]
     fn work_watch_reports_only_changes() {
         let w = |pid: u32| (pid, "qli-worker-AVX2".to_string());
         let mut ww = WorkWatch::default();
         // Start: 0 it/s, noch kein Rechenprozess, das ist kein Fehler
-        assert!(ww.update(Some(1), &[], Some(0.0), false).is_empty());
-        let l = ww.update(Some(1), &[w(10)], Some(0.0), false);
+        assert!(ww.update(Some(1), &[], Some(0.0), None, false).is_empty());
+        let l = ww.update(Some(1), &[w(10)], Some(0.0), None, false);
         assert_eq!(l, vec!["Rechenprozess gestartet: qli-worker-AVX2 (PID 10)".to_string()]);
-        assert!(ww.update(Some(1), &[w(10)], Some(0.0), false).is_empty());
-        let l = ww.update(Some(1), &[w(10)], Some(0.0), false);
+        assert!(ww.update(Some(1), &[w(10)], Some(0.0), None, false).is_empty());
+        let l = ww.update(Some(1), &[w(10)], Some(0.0), None, false);
         assert!(l[0].starts_with("Keine Arbeit vom Pool: 1 Rechenprozess"), "{l:?}");
         assert_eq!(ww.state, Some(monitor::WorkState::WaitingForPool));
         // bleibt es so, kommt nichts weiter ins Protokoll
-        assert!(ww.update(Some(1), &[w(10)], Some(0.0), false).is_empty());
+        assert!(ww.update(Some(1), &[w(10)], Some(0.0), None, false).is_empty());
         // Arbeit kommt (erst nach drei Messungen gültig)
-        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), false).is_empty());
-        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), false).is_empty());
-        assert_eq!(ww.update(Some(1), &[w(10)], Some(2611.0), false), vec!["Pool schickt Arbeit: 2611 it/s, 1 Rechenprozess(e)".to_string()]);
+        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), None, false).is_empty());
+        assert!(ww.update(Some(1), &[w(10)], Some(2611.0), None, false).is_empty());
+        assert_eq!(ww.update(Some(1), &[w(10)], Some(2611.0), None, false), vec!["Pool schickt Arbeit: 2611 it/s, 1 Rechenprozess(e)".to_string()]);
         // Rechenprozess endet und wird vom Client neu gestartet
-        let l = ww.update(Some(1), &[w(11)], Some(2611.0), false);
+        let l = ww.update(Some(1), &[w(11)], Some(2611.0), None, false);
         assert_eq!(l.len(), 2);
         assert!(l[1].starts_with("Rechenprozess beendet: qli-worker-AVX2 (PID 10)"));
         // Miner angehalten: still zurücksetzen
-        assert!(ww.update(None, &[], None, false).is_empty());
+        assert!(ww.update(None, &[], None, None, false).is_empty());
         assert_eq!(ww.state, None);
     }
 
@@ -1186,23 +1246,23 @@ mod tests {
         let mut hits = 0;
         // Erste Hälfte mit Client 1, dann Neustart durch die App (kurz angehalten), zweite Hälfte mit Client 2
         for _ in 0..IDLE_WARN_TICKS / 2 {
-            hits += warned(&ww.update(Some(1), &[w(10)], Some(0.0), false)) as u32;
+            hits += warned(&ww.update(Some(1), &[w(10)], Some(0.0), None, false)) as u32;
         }
-        assert!(ww.update(None, &[], None, false).is_empty());
+        assert!(ww.update(None, &[], None, None, false).is_empty());
         for _ in 0..IDLE_WARN_TICKS / 2 - 5 {
-            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), false)) as u32;
+            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), None, false)) as u32;
         }
         assert_eq!(ww.idle_ticks, IDLE_WARN_TICKS - 5, "Messung ohne Client zählt nicht, Neustart setzt nicht zurück");
         assert!(!ww.long_idle());
         for _ in 0..10 {
-            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), false)) as u32;
+            hits += warned(&ww.update(Some(2), &[w(20)], Some(0.0), None, false)) as u32;
         }
         assert_eq!(hits, 1, "Hinweis genau einmal");
         assert!(ww.long_idle());
         assert_eq!(ww.state_name().as_deref(), Some("waiting_long"));
         // Arbeit kommt: Zähler zurück, Anzeige wieder normal
         for _ in 0..WORK_STATE_TICKS {
-            ww.update(Some(2), &[w(20)], Some(100.0), false);
+            ww.update(Some(2), &[w(20)], Some(100.0), None, false);
         }
         assert_eq!(ww.idle_ticks, 0);
         assert_eq!(ww.state_name().as_deref(), Some("working"));
@@ -1214,7 +1274,7 @@ mod tests {
         let mut ww = WorkWatch::default();
         assert_eq!(ww.update_link(Some(false), false), None, "vor der ersten Messung ohne Folgen");
         for _ in 0..WORK_STATE_TICKS {
-            ww.update(Some(1), &w, Some(0.0), false);
+            ww.update(Some(1), &w, Some(0.0), None, false);
         }
         assert_eq!(ww.waiting_seconds(), Some(u64::from(WORK_STATE_TICKS) * TICK_SECONDS));
         for _ in 0..LINK_LOST_TICKS - 1 {
@@ -1233,7 +1293,7 @@ mod tests {
         assert_eq!(ww.state_name().as_deref(), Some("waiting"));
         // Rechnet der Miner, spielt die Verbindung keine Rolle
         for _ in 0..WORK_STATE_TICKS {
-            ww.update(Some(1), &w, Some(9.0), false);
+            ww.update(Some(1), &w, Some(9.0), None, false);
         }
         for _ in 0..LINK_LOST_TICKS {
             assert_eq!(ww.update_link(Some(false), false), None);
