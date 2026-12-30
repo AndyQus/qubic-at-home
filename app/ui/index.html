@@ -102,10 +102,10 @@
 
     <!-- Rangliste -->
     <section id="view-ranking" class="view" hidden>
-      <div class="row"><h1><span data-i18n="rank.title"></span> · <span id="r-epoch"></span></h1><span id="demo-rank" class="badge" data-i18n="demo" hidden></span></div>
-      <div class="tabs"><button class="tab active" data-by="person" data-i18n="rank.persons"></button><button class="tab" data-by="team" data-i18n="rank.teams"></button><span class="info tip-left push-right" data-i18n-tip="rank.note" tabindex="0" role="img" aria-label="">i</span></div>
+      <div class="row"><h1><span data-i18n="rank.title"></span> · <span id="r-epoch"></span></h1><span class="info" data-i18n-tip="rank.note" tabindex="0" role="img" aria-label="">i</span><span id="demo-rank" class="badge" data-i18n="demo" hidden></span></div>
       <table class="table"><thead id="r-head"></thead><tbody id="r-body"></tbody></table>
-      <div class="server-link-row"><button id="r-server" class="link small" data-server-tab="rangliste" data-i18n="rank.on_server"></button></div>
+      <p id="r-waiting" class="muted small" data-i18n="pool.waiting" hidden></p>
+      <div class="server-link-row"><button id="r-server" class="link small" data-server-tab="teams" data-i18n="rank.on_server"></button></div>
     </section>
 
     <!-- Meine Rechner (gemietete Server) -->
@@ -290,13 +290,12 @@
         </div>
       </div>
 
-      <!-- Tab: Name, Team und Karte -->
+      <!-- Tab: Team und Karte -->
       <div class="stab-panel" data-stab="profile" hidden>
         <div class="cols">
           <div class="card form">
             <h2 data-i18n="set.profile"></h2>
             <p id="not-owner" class="muted small" data-i18n="set.not_owner" hidden></p>
-            <label for="p-name" data-i18n="set.name"></label><input id="p-name" type="text" maxlength="24">
             <label for="p-team-pick" data-i18n="set.team_name"></label><select id="p-team-pick"></select>
             <div id="p-team-new" hidden><label for="p-team" data-i18n="set.team_new_name"></label><input id="p-team" type="text" maxlength="32" autocomplete="off"></div>
             <div class="between tight"><span class="muted small" data-i18n="set.team_hint_short"></span><span class="info" data-i18n-tip="set.team_hint" tabindex="0" role="img" aria-label="">i</span></div>

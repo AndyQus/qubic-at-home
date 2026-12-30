@@ -88,10 +88,13 @@ test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät übernimmt es 
   assert.equal(r1.body.isOwner, true);
   a.id = r1.body.deviceId;
 
+  // Ältere Apps senden noch einen Namen: Er wird weder gespeichert noch ausgegeben
   const p = await call('PUT', '/v1/me', { name: 'Andy', team: 'Team Deutschland', showOnMap: true, country: 'DE' }, a);
   assert.equal(p.status, 200, JSON.stringify(p.body));
   assert.equal(p.body.team, 'Team Deutschland');
   assert.equal(p.body.country, 'DE');
+  assert.equal('name' in p.body, false);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM participants WHERE name IS NOT NULL').get().n, 0);
   // Stadt oder Koordinaten werden nicht mehr angenommen, ohne Land gibt es keine Karte
   const noCountry = await call('PUT', '/v1/me', { showOnMap: true, city: 'Köln', lat: 50.9, lon: 6.9 }, a);
   assert.equal(noCountry.status, 400);
@@ -101,26 +104,27 @@ test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät übernimmt es 
   assert.equal(r2.body.isOwner, false);
   b.id = r2.body.deviceId;
   const me = async (dev) => {
-    const { name, team, showOnMap, country, isOwner } = (await call('GET', '/v1/me', undefined, dev)).body;
-    return { name, team, showOnMap, country, isOwner };
+    const { team, showOnMap, country, isOwner } = (await call('GET', '/v1/me', undefined, dev)).body;
+    return { team, showOnMap, country, isOwner };
   };
   const profiles = () => db.prepare('SELECT COUNT(DISTINCT participant) AS n FROM devices WHERE address = ?').get(ADDR_A).n;
-  const shared = { name: 'Andy', team: 'Team Deutschland', showOnMap: true, country: 'DE' };
+  const shared = { team: 'Team Deutschland', showOnMap: true, country: 'DE' };
   // Ohne eigenen Eintrag gilt das Profil der Adresse; Speichern ohne Änderung trennt nicht
   assert.deepEqual(await me(b), { ...shared, isOwner: false });
   assert.equal((await call('PUT', '/v1/me', shared, b)).body.isOwner, false);
+  assert.equal((await call('PUT', '/v1/me', { name: 'Büro' }, b)).body.isOwner, false, 'ein Name allein trennt nicht');
   assert.equal((await call('PUT', '/v1/me', { team: 'x' }, b)).status, 400);
   assert.equal(profiles(), 1);
   // Einen Code für das Profil erzeugt nur das Gerät, das es verwaltet: Die Adresse ist öffentlich
   assert.equal((await call('POST', '/v1/me/transfer-code', {}, b)).status, 403);
 
   // Eigener Eintrag: b bekommt ein eigenes Profil, das von a bleibt unverändert
-  const own = await call('PUT', '/v1/me', { name: 'Büro', team: 'Anderes Team' }, b);
+  const own = await call('PUT', '/v1/me', { team: 'Anderes Team' }, b);
   assert.equal(own.status, 200, JSON.stringify(own.body));
-  assert.deepEqual(await me(b), { ...shared, name: 'Büro', team: 'Anderes Team', isOwner: true });
+  assert.deepEqual(await me(b), { ...shared, team: 'Anderes Team', isOwner: true });
   assert.deepEqual(await me(a), { ...shared, isOwner: true });
   assert.equal(profiles(), 2);
-  await call('PUT', '/v1/me', { name: 'Büro 2' }, b);
+  await call('PUT', '/v1/me', { team: 'Drittes Team' }, b);
   assert.equal(profiles(), 2, 'weitere Änderungen legen kein neues Profil an');
 
   // Übertragungscode: a erzeugt ihn, b gibt ihn ein. Danach ein gemeinsames Profil, b verwaltet es
@@ -140,11 +144,21 @@ test('Anmelden mit eigener Adresse, Profil setzen, zweites Gerät übernimmt es 
   // Umgekehrt: a trennt sich, b wechselt in dessen Profil. Das alte Profil geht an das verbliebene dritte Gerät
   const c = newDevice();
   c.id = (await call('POST', '/v1/devices/register', { publicKey: c.x, mode: 'self', address: ADDR_A })).body.deviceId;
-  await call('PUT', '/v1/me', { name: 'Neu' }, a);
+  await call('PUT', '/v1/me', { team: 'Neues Team' }, a);
   const code2 = (await call('POST', '/v1/me/transfer-code', {}, a)).body.code;
-  assert.equal((await call('POST', '/v1/me/claim', { code: code2 }, b)).body.name, 'Neu');
+  assert.equal((await call('POST', '/v1/me/claim', { code: code2 }, b)).body.team, 'Neues Team');
   assert.deepEqual(await me(c), { ...shared, isOwner: true });
-  assert.deepEqual(await me(a), { ...shared, name: 'Neu', isOwner: false });
+  assert.deepEqual(await me(a), { ...shared, team: 'Neues Team', isOwner: false });
+});
+
+test('Früher eingetragene Namen werden beim Start gelöscht, das Team bleibt', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'ah-')), 'alt.db');
+  const old = openDb(file);
+  old.prepare("INSERT INTO participants (key, owner_device, name, team, created_at) VALUES ('k', 'd', 'Andy', 'Team X', 1)").run();
+  old.close();
+  const again = openDb(file);
+  assert.deepEqual({ ...again.prepare('SELECT name, team FROM participants').get() }, { name: null, team: 'Team X' });
+  again.close();
 });
 
 test('Teams: vorhandene Teams werden aufgelistet, gleiche Namen in anderer Schreibweise zusammengeführt', async () => {
@@ -223,6 +237,7 @@ test('Datenquellen werden gelesen; Rangliste und Karte zeigen nur bestätigte Ar
   assert.equal(lb.body.demo, true);
   assert.equal(lb.body.epoch, 244);
   assert.ok(lb.body.rows.length >= 1);
+  assert.ok(lb.body.rows.every((r) => /^Anonym-[a-z0-9]{4}$/.test(r.name)), 'nie ein Name');
 
   const teams = await call('GET', '/v1/leaderboard?by=team');
   assert.ok(teams.body.rows.every((r) => r.name));
@@ -653,20 +668,19 @@ test('Leistung: Summe gesamt und je Team, nur signiert, nur gültige und frische
     await call('PUT', '/v1/me/rate', { its: 20 }, a2);
     await call('PUT', '/v1/me/rate', { its: 7 }, b);
     assert.deepEqual(await total(), { its: 127, devices: 3 });
-    // Privatsphäre: Rechnet in einem Team nur eine Person (auch mit zwei Geräten), bleibt ihre Leistung verborgen
-    assert.equal(teams(own).teams[0].its, null);
-    assert.equal(teams(own).anonymous.its, null);
+    // Auch mit nur einer rechnenden Person; ohne Meldung steht nichts da
+    const rates = () => [teams(own).teams[0].its, teams(own).anonymous.its];
+    assert.deepEqual(rates(), [120, 7]);
     const c = await join('C', 'Team Germany');
     await call('PUT', '/v1/me/rate', { its: 0 }, c);
-    assert.equal(teams(own).teams[0].its, null, 'das zweite Mitglied rechnet nicht');
+    assert.deepEqual(rates(), [120, 7]);
     own.prepare('UPDATE devices SET rate_its = 3 WHERE device_id = ?').run(c.id);
-    // Zwei rechnen in Team Germany, aber nur eine Person in „Anonymous“: Gesamt minus Team ergäbe deren Leistung
-    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [null, null]);
+    assert.deepEqual(rates(), [123, 7]);
     const e = await join('E');
     await call('PUT', '/v1/me/rate', { its: 1 }, e);
-    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [123, 8], 'überall mindestens zwei');
+    assert.deepEqual(rates(), [123, 8]);
     own.prepare('UPDATE devices SET rate_its = 0 WHERE device_id IN (?, ?)').run(b.id, e.id);
-    assert.deepEqual([teams(own).teams[0].its, teams(own).anonymous.its], [123, 0], 'wer nicht rechnet, muss nicht geschützt werden');
+    assert.deepEqual(rates(), [123, 0]);
     own.prepare('UPDATE devices SET rate_its = 7 WHERE device_id = ?').run(b.id);
     own.prepare('UPDATE devices SET rate_at = NULL, rate_its = NULL WHERE device_id = ?').run(e.id);
     // Verlauf: Mittelwerte je Stunde
@@ -679,17 +693,6 @@ test('Leistung: Summe gesamt und je Team, nur signiert, nur gültige und frische
     assert.equal(h[0].hour % 3600, 0);
     assert.deepEqual([h[0].samples, Math.round(h[0].its_sum), h[0].devices_sum], [2, 257, 8]);
     assert.equal(recordHistory(own, t0 + 86400), false, 'ohne frische Meldung kein Eintrag');
-    // Eigene Teams auf zwei Geräten derselben Adresse: weiter eine Person, auch als Differenz zur Gesamtleistung
-    own.prepare('UPDATE devices SET rate_its = 4 WHERE device_id = ?').run(c.id);
-    await call('PUT', '/v1/me/rate', { its: 1 }, e);
-    const rates = () => Object.fromEntries([...teams(own).teams, teams(own).anonymous].map((x) => [x.name, x.its]));
-    assert.deepEqual(rates(), { 'Team Germany': 124, Anonymous: 8 });
-    await call('PUT', '/v1/me', { team: 'Zweites Team' }, a2);
-    own.prepare('UPDATE devices SET rate_its = 0 WHERE device_id = ?').run(c.id);
-    assert.deepEqual(rates(), { 'Team Germany': null, 'Zweites Team': null, Anonymous: null });
-    await call('PUT', '/v1/me', { team: 'Team Germany' }, a2);
-    assert.deepEqual(rates(), { 'Team Germany': null, Anonymous: null }, 'zwei Profile, aber nur eine Person');
-    own.prepare('UPDATE devices SET rate_at = NULL, rate_its = NULL WHERE device_id = ?').run(e.id);
     // Meldung älter als 5 Minuten: Gerät ist aus und zählt nicht mehr
     own.prepare('UPDATE devices SET rate_at = rate_at - 400 WHERE device_id = ?').run(a.id);
     assert.deepEqual(await total(), { its: 27, devices: 3 });
@@ -710,6 +713,8 @@ test('Ab Werk kein Demo-Betrieb: Hinweis statt Zahlen, alte Demo-Arbeit wird gel
       const b = await (await fetch(`http://127.0.0.1:${srv.address().port}${p}`)).json();
       assert.equal(b.waiting, true, p);
       assert.equal(b.demo, false, p);
+      // Die Webseite zeigt die Version des Servers aus /health
+      if (p === '/health') assert.match(b.version, /^\d+\.\d+\.\d+$/);
     }
   } finally { srv.close(); own.close(); }
 });

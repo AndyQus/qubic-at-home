@@ -8,6 +8,7 @@ import { leaderboard, mapPoints, priceAt, projectSupport, teams } from './stats.
 import { publicProjects } from './pollers.js';
 import { compareVersions, autoManifest } from './minerRelease.js';
 
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 // Feste Liste der ausgelieferten Dateien, kein Zugriff auf beliebige Pfade.
 const STATIC = {
@@ -105,7 +106,7 @@ export function createApp({ db, cfg, pool, getProjects, getMiner = () => ({ ok: 
   const waiting = pool.ready === false; // Der Pool stellt noch keine bestätigten Lösungen bereit
 
   const routes = {
-    'GET /health': () => ({ ok: true, pool: pool.name, demo, waiting }),
+    'GET /health': () => ({ ok: true, version: VERSION, pool: pool.name, demo, waiting }),
     'GET /v1/network': () => {
       const n = kvGet(db, 'network');
       return n ? { ...n.value, updatedAt: n.updatedAt, stale: now() - n.updatedAt > 5 * cfg.pollSeconds } : { unavailable: true };

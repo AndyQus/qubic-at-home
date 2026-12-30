@@ -17,7 +17,7 @@
       pause_on_battery: false, pause_on_load: false, load_threshold: 85, keep_awake: true, gpu: false, gpu_idle_only: true, gpu_pause_fullscreen: true, gpu_wait_minutes: 10, cpu_paused: false, gpu_paused: false, autostart: true,
     },
     device: null,
-    profile: { name: null, team: null, showOnMap: false, country: null },
+    profile: { team: null, showOnMap: false, country: null },
   });
 
   let db;

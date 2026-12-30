@@ -4,7 +4,6 @@ const { listen } = window.__TAURI__.event;
 
 let state = null;
 let lang = 'de';
-let rankBy = 'person';
 const $ = (id) => document.getElementById(id);
 const t = (k) => (window.I18N[lang] && window.I18N[lang][k]) || window.I18N.de[k] || k;
 
@@ -638,12 +637,6 @@ async function loadMap() {
 }
 
 // ---------- Rangliste ----------
-document.querySelectorAll('.tab[data-by]').forEach((b) => b.addEventListener('click', () => {
-  rankBy = b.dataset.by;
-  $('r-server').dataset.serverTab = rankBy === 'team' ? 'teams' : 'rangliste';
-  document.querySelectorAll('.tab[data-by]').forEach((x) => x.classList.toggle('active', x === b));
-  loadRanking();
-}));
 // Alle vorhandenen Teams, geordnet nach bestätigten Lösungen der Epoche; Teams ohne Lösung ohne Platz.
 function teamRanking(tm) {
   const rows = [...(tm.teams || [])].sort((a, b) => b.solutions - a.solutions || b.members - a.members);
@@ -653,25 +646,19 @@ function teamRanking(tm) {
 async function loadRanking() {
   const head = $('r-head'); const body = $('r-body');
   head.replaceChildren(); body.replaceChildren();
-  const cols = rankBy === 'team'
-    ? [[t('rank.place')], [t('rank.team')], [t('rank.members'), 1], [t('rank.solutions'), 1]]
-    : [[t('rank.place')], [t('rank.name')], [t('rank.team')], [t('rank.solutions'), 1]];
+  const cols = [[t('rank.place')], [t('rank.team')], [t('rank.members'), 1], [t('rank.solutions'), 1]];
   const hr = document.createElement('tr');
   for (const [txt, num] of cols) { const th = document.createElement('th'); th.textContent = txt; if (num) th.className = 'num'; hr.appendChild(th); }
   head.appendChild(hr);
   try {
-    const lb = rankBy === 'team' ? teamRanking(await invoke('server_get', { path: '/v1/teams' }))
-      : await invoke('server_get', { path: '/v1/leaderboard' });
+    const lb = teamRanking(await invoke('server_get', { path: '/v1/teams' }));
     $('demo-rank').hidden = !lb.demo;
+    $('r-waiting').hidden = !lb.waiting || !lb.rows.length;
     $('r-epoch').textContent = lb.epoch != null ? `${t('start.epoch')} ${lb.epoch}` : '';
     // Demo-Adapter des Servers: erfundene Zahlen nicht zeigen, sie sähen sonst wie echte aus.
     if (lb.demo) { body.appendChild(row([[t('rank.demo_note')], [''], [''], ['']])); return; }
     if (!lb.rows?.length) { body.appendChild(row([[t(lb.waiting ? 'pool.waiting' : 'rank.empty')], [''], [''], ['']])); return; }
-    for (const r of lb.rows) {
-      body.appendChild(rankBy === 'team'
-        ? row([[String(r.rank)], [r.name], [fmtNum(r.members), 1], [fmtNum(r.solutions), 1]])
-        : row([[String(r.rank)], [r.name], [r.team || ''], [fmtNum(r.solutions), 1]]));
-    }
+    for (const r of lb.rows) body.appendChild(row([[String(r.rank)], [r.name], [fmtNum(r.members), 1], [lb.waiting ? '–' : fmtNum(r.solutions), 1]]));
   } catch { body.appendChild(row([[t('err.server')], [''], [''], ['']])); }
 }
 
@@ -853,7 +840,7 @@ async function loadSettings() {
   renderSplit();
   try {
     const me = await invoke('profile');
-    $('p-name').value = me.name || ''; $('p-map').checked = !!me.showOnMap;
+    $('p-map').checked = !!me.showOnMap;
     // Gemeinsames Profil: Alles bleibt änderbar, das Gerät bekommt dann ein eigenes. Nur den Code erzeugt das andere Gerät.
     $('not-owner').hidden = me.isOwner;
     $('make-code').disabled = !me.isOwner;
@@ -935,16 +922,15 @@ async function fillTeams(current) {
 }
 const creatingTeam = () => $('p-team-pick').selectedOptions[0]?.dataset.new === '1';
 
-// Name, Team und Karte gehen nur an den Server, wenn sie hier wirklich geändert wurden. Sonst bekäme ein Gerät mit
+// Team und Karte gehen nur an den Server, wenn sie hier wirklich geändert wurden. Sonst bekäme ein Gerät mit
 // gemeinsamem Profil schon durch das Speichern anderer Einstellungen ein eigenes.
 let profileShown = null; // Stand beim Laden
 function readProfile() {
-  return { name: $('p-name').value.trim(), team: creatingTeam() ? $('p-team').value.trim() : $('p-team-pick').value, map: $('p-map').checked, country: $('p-country').value };
+  return { team: creatingTeam() ? $('p-team').value.trim() : $('p-team-pick').value, map: $('p-map').checked, country: $('p-country').value };
 }
 function profileChanges() {
   if (!profileShown) return null; // Felder noch nicht geladen
   const was = profileShown, is = readProfile(), body = {};
-  if (is.name && is.name !== was.name) body.name = is.name;
   if (is.team !== was.team && (is.team || !creatingTeam())) body.team = is.team || null;
   // Weltkarte: nur das Land
   const changed = Object.keys(body).length > 0;

@@ -4,14 +4,20 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
+## [Unreleased]
+
+- **App ohne Namen von Personen:** Das Feld *Name (öffentlich)* und die Rangliste nach Personen entfallen. Der Reiter in den Einstellungen heißt *Team und Karte*, die Rangliste zeigt nur noch Teams.
+
 ## [0.0.5] – 2026-12-30
 
-- **Name, Team und Land auf jedem PC frei wählbar:** Bisher konnte nur das erste Gerät einer Qubic-Adresse sie ändern, auf allen anderen waren die Felder gesperrt, auch nach einem Wechsel des Empfängers oder einer Neuinstallation. Jetzt übernimmt ein weiteres Gerät zunächst das vorhandene Profil und bekommt ein eigenes, sobald du dort etwas änderst. Das Profil der anderen Geräte bleibt dabei unverändert. Mit dem Übertragungscode nutzen PCs mit derselben Adresse wieder ein gemeinsames Profil.
+- **Team und Land auf jedem PC frei wählbar:** Bisher konnte nur das erste Gerät einer Qubic-Adresse sie ändern, auf allen anderen waren die Felder gesperrt, auch nach einem Wechsel des Empfängers oder einer Neuinstallation. Jetzt übernimmt ein weiteres Gerät zunächst das vorhandene Profil und bekommt ein eigenes, sobald du dort etwas änderst. Das Profil der anderen Geräte bleibt dabei unverändert. Mit dem Übertragungscode nutzen PCs mit derselben Adresse wieder ein gemeinsames Profil.
+- **Keine Namen von Personen mehr auf dem Server:** Er speichert keine Namen, zeigt keine an und hat früher eingetragene gelöscht. Das Feld *Name (öffentlich)* gibt es in der App 0.0.5 noch, es hat aber keine Wirkung. Die Rangliste nach Personen auf der Server-Webseite entfällt; der Tab *Teams* zeigt stattdessen die Plätze, sobald qubic.li bestätigte Lösungen liefert.
 - Das Speichern anderer Einstellungen überschreibt das Team nicht mehr, wenn der Server beim Öffnen der Einstellungen nicht erreichbar war.
-- **Gesamtleistung auf der Server-Webseite:** Eine neue Kachel zählt die aktuelle Leistung (it/s, Kerne und Grafikkarte) aller Geräte zusammen, und der Tab *Teams* zeigt sie je Team in einer eigenen Spalte, zum Schutz der Privatsphäre erst ab zwei Mitgliedern, die gerade rechnen. Dafür melden die App und der Dienst für gemietete Server dem Qubic@home-Server einmal pro Minute ihre aktuelle Leistung, sonst nichts. Ältere App-Versionen melden sie nicht und fehlen in der Summe.
+- **Gesamtleistung auf der Server-Webseite:** Eine neue Kachel zählt die aktuelle Leistung (it/s, Kerne und Grafikkarte) aller Geräte zusammen, und der Tab *Teams* zeigt sie je Team in einer eigenen Spalte, auch wenn nur ein Mitglied rechnet. Dafür melden die App und der Dienst für gemietete Server dem Qubic@home-Server einmal pro Minute ihre aktuelle Leistung, sonst nichts. Ältere App-Versionen melden sie nicht und fehlen in der Summe.
 - **Gerade verbunden** zählt auch gemietete Server mit dieser Version.
+- Die Server-Webseite und `/health` zeigen die Version des Servers.
 - Die beiden Kurs-Kacheln auf der Server-Webseite sind entfallen; die App zeigt den Kurs weiter.
-- **Leichterer Einstieg auf der Server-Webseite:** Ein Knopf **App herunterladen** ganz oben führt direkt zu den Downloads, und die Seite startet mit dem Tab *Teams*, solange es für die Rangliste keine bestätigten Lösungen gibt. **Gerade aktiv** erscheint erst, wenn der Pool bestätigte Lösungen liefert.
+- **Leichterer Einstieg auf der Server-Webseite:** Ein Knopf **App herunterladen** ganz oben führt direkt zu den Downloads, und die Seite startet mit dem Tab *Teams*. **Gerade aktiv** erscheint erst, wenn der Pool bestätigte Lösungen liefert.
 - Der Server schreibt den Stundenmittelwert der Gesamtleistung für eine spätere Kurve mit: nur Summen, keine Geräte oder Personen.
 
 ## [0.0.4] – 2026-12-30

@@ -13,7 +13,8 @@ const round1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
 
 const currentEpoch = (db) => kvGet(db, 'network')?.value?.epoch ?? null;
 
-// Rangliste: nur vom Pool bestätigte Lösungen, pro Teilnehmer oder pro Team.
+// Rangliste: nur vom Pool bestätigte Lösungen, pro Team oder, für App-Versionen bis 0.0.5, pro Teilnehmer.
+// Teilnehmer haben nie einen Namen, nur eine Kennung aus dem Geräte-Alias.
 export function leaderboard(db, { by = 'person', epoch, limit = 100 } = {}) {
   const ep = Number.isInteger(epoch) ? epoch : currentEpoch(db);
   if (ep === null) return { epoch: null, rows: [] };
@@ -22,7 +23,7 @@ export function leaderboard(db, { by = 'person', epoch, limit = 100 } = {}) {
     ? db.prepare(`SELECT p.team AS name, SUM(w.solutions) AS solutions, COUNT(DISTINCT p.key) AS members
         FROM work w JOIN devices d ON d.alias = w.alias JOIN participants p ON p.key = d.participant
         WHERE w.epoch = ? AND p.team IS NOT NULL GROUP BY p.team ORDER BY solutions DESC LIMIT ?`).all(ep, lim)
-    : db.prepare(`SELECT p.key AS pkey, COALESCE(p.name, 'Anonym-' || substr(d.alias, 3, 4)) AS name, p.team AS team,
+    : db.prepare(`SELECT p.key AS pkey, 'Anonym-' || substr(d.alias, 3, 4) AS name, p.team AS team,
           SUM(w.solutions) AS solutions
         FROM work w JOIN devices d ON d.alias = w.alias JOIN participants p ON p.key = d.participant
         WHERE w.epoch = ? GROUP BY p.key ORDER BY solutions DESC LIMIT ?`).all(ep, lim);
@@ -34,23 +35,11 @@ export function leaderboard(db, { by = 'person', epoch, limit = 100 } = {}) {
 }
 
 // Aktuelle Leistung je Team (Schlüssel null: ohne Team); es fehlt, wer nichts meldet (z. B. ältere App-Versionen).
-// Privatsphäre: Rechnet in einem Team gerade nur eine Person, wäre die Summe ihre persönliche Leistung, also fehlt es.
-// Gehören alle fehlenden Teams derselben Person, ließe sie sich als Gesamtleistung minus alle anderen Teams ausrechnen.
-// Dann fehlt zusätzlich das kleinste sichtbare Team, sodass die Differenz immer mehrere Personen umfasst.
-// Geräte mit gleicher Adresse zählen dafür als eine Person, auch wenn sie eigene Profile oder Teams haben.
+// Auch für Teams mit nur einem Mitglied: Der Server kennt keine Namen, das Team wählt jeder selbst.
 function teamRates(db) {
-  const byTeam = new Map();
-  for (const d of db.prepare(`SELECT p.team AS team, d.rate_its AS its, CASE d.mode WHEN 'self' THEN d.address ELSE d.device_id END AS person
-      FROM devices d JOIN participants p ON p.key = d.participant WHERE d.rate_at >= ?`).all(now() - RATE_SECONDS)) {
-    if (!byTeam.has(d.team)) byTeam.set(d.team, { team: d.team, its: 0, computing: new Set() });
-    const r = byTeam.get(d.team);
-    r.its += d.its;
-    if (d.its > 0) r.computing.add(d.person);
-  }
-  const rows = [...byTeam.values()].sort((a, b) => a.its - b.its);
-  const hidden = rows.filter((r) => r.computing.size === 1);
-  if (new Set(hidden.flatMap((r) => [...r.computing])).size === 1) hidden.push(rows.find((r) => r.computing.size > 1));
-  return new Map(rows.filter((r) => !hidden.includes(r)).map((r) => [r.team, round1(r.its)]));
+  const rows = db.prepare(`SELECT p.team AS team, SUM(d.rate_its) AS its
+      FROM devices d JOIN participants p ON p.key = d.participant WHERE d.rate_at >= ? GROUP BY p.team`).all(now() - RATE_SECONDS);
+  return new Map(rows.map((r) => [r.team, round1(r.its)]));
 }
 
 // Alle vorhandenen Teams mit Mitgliederzahl, zur Auswahl in der App und für die Webseite.

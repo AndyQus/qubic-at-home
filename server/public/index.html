@@ -127,7 +127,7 @@
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
   </div>
-  <p><span data-i18n="running"></span> <span id="demo"></span> <span id="miner" class="muted"></span></p>
+  <p><span data-i18n="running"></span> <span id="version" class="muted"></span> <span id="demo"></span> <span id="miner" class="muted"></span></p>
   <div class="grid">
     <div class="card"><div class="label" data-i18n="epoch"></div><div class="value num" id="epoch">–</div></div>
     <div class="card"><div class="label" data-i18n="total_rate"></div><div class="value num" id="total-rate">–</div></div>
@@ -136,18 +136,15 @@
     <div class="card" id="active-card" hidden><div class="label" data-i18n="active"></div><div class="value num" id="active">–</div></div>
   </div>
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="tab-leaderboard" aria-controls="panel-leaderboard" data-tab="leaderboard" data-i18n="leaderboard"></button>
     <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" data-tab="teams" data-i18n="teams"></button>
     <button type="button" role="tab" id="tab-projects" aria-controls="panel-projects" data-tab="projects" data-i18n="projects"></button>
     <button type="button" role="tab" id="tab-map" aria-controls="panel-map" data-tab="map" data-i18n="map"></button>
     <button type="button" role="tab" id="tab-guide" aria-controls="panel-guide" data-tab="guide" data-i18n="guide"></button>
   </div>
-  <section role="tabpanel" id="panel-leaderboard" aria-labelledby="tab-leaderboard">
-  <table><thead><tr><th data-i18n="rank"></th><th data-i18n="name"></th><th data-i18n="team"></th><th data-i18n="solutions"></th></tr></thead><tbody id="rows"></tbody></table>
-  </section>
   <section role="tabpanel" id="panel-teams" aria-labelledby="tab-teams" hidden>
   <p id="teams-intro"></p>
-  <table><thead><tr><th data-i18n="team"></th><th class="num" data-i18n="members"></th><th class="num" data-i18n="rate"></th><th class="num" data-i18n="solutions_epoch"></th></tr></thead><tbody id="teams"></tbody></table>
+  <table><thead><tr><th class="num" id="rank-head" data-i18n="rank"></th><th data-i18n="team"></th><th class="num" data-i18n="members"></th><th class="num" data-i18n="rate"></th><th class="num" data-i18n="solutions_epoch"></th></tr></thead><tbody id="teams"></tbody></table>
+  <p class="muted" id="teams-waiting" data-i18n="waiting" style="margin:8px 0 0" hidden></p>
   <p class="muted" data-i18n="rate_note" style="margin:8px 0 0"></p>
   </section>
   <section role="tabpanel" id="panel-projects" aria-labelledby="tab-projects" hidden>
@@ -173,12 +170,12 @@
 <script src="/guide.js"></script>
 <script>
 const TEXT = {
-  de: { title: 'Qubic@home – Server', running: 'Server läuft.', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
-        registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', active: 'Gerade aktiv', leaderboard: 'Rangliste', rank: 'Platz', name: 'Name', team: 'Team', solutions: 'Bestätigte Lösungen',
-        teams: 'Teams', teams_intro: '<b>So erscheint dein Team hier:</b> Öffne in der App <b>Einstellungen › Name, Team und Karte</b>, wähle bei <b>Team</b> ein vorhandenes aus oder <b>Eigenes Team anlegen …</b> und klicke auf <b>Speichern</b>. Solange du kein Team eingetragen hast, zählst du zur Gruppe „Anonymous“.',
-        rate_note: 'Zum Schutz der Privatsphäre steht hier „–“, wenn sich sonst die Leistung einer einzelnen Person ablesen ließe, zum Beispiel wenn in einem Team gerade nur eine Person rechnet.',
+  de: { title: 'Qubic@home – Server', running: 'Server läuft.', version: 'Version', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
+        registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', active: 'Gerade aktiv', rank: 'Platz', team: 'Team',
+        teams: 'Teams', teams_intro: '<b>So erscheint dein Team hier:</b> Öffne in der App die <b>Einstellungen</b> und dort den Reiter mit <b>Team und Karte</b>, wähle bei <b>Team</b> ein vorhandenes aus oder <b>Eigenes Team anlegen …</b> und klicke auf <b>Speichern</b>. Solange du kein Team eingetragen hast, zählst du zur Gruppe „Anonymous“.',
+        rate_note: 'Leistung: aktuelle Summe des Teams, gemeldet von den Apps ab Version 0.0.5. Namen von Personen speichert und zeigt der Server nicht. Rechnet in einem Team nur eine Person, ist die Summe ihre Leistung.',
         members: 'Mitglieder', solutions_epoch: 'Bestätigte Lösungen (Epoche)', no_teams: 'Noch keine Teams',
-        empty: 'Noch keine Daten', waiting: 'Daten folgen, sobald qubic.li bestätigte Lösungen je Gerät bereitstellt.', demo: 'Demo-Daten (Pool-Adapter „demo“)',
+        waiting: 'Bestätigte Lösungen und Plätze folgen, sobald qubic.li sie je Gerät bereitstellt.', demo: 'Demo-Daten (Pool-Adapter „demo“)',
         projects: 'Projekte', projects_intro: 'Für diese Projekte kann dein Computer in der App rechnen. Die Belohnung geht direkt an die angegebene Qubic-Adresse.',
         no_projects: 'Noch keine Projekte.', address: 'Öffentliche Qubic-ID', copy: 'Kopieren', copied: 'Kopiert',
         pending: 'Adresse folgt – noch nicht in der App wählbar', supporters: 'Angemeldete Geräte', supporters_active: 'Rechnen gerade',
@@ -191,17 +188,17 @@ const TEXT = {
         guide: 'Anleitung',
         map: 'Weltkarte', map_label: 'Weltkarte der angemeldeten Teilnehmer nach Land', country: 'Land', participants: 'Teilnehmer',
         participant_one: 'Teilnehmer', participant_other: 'Teilnehmer', no_countries: 'Noch niemand auf der Karte',
-        map_intro: '<b>So erscheint dein Land hier:</b> Öffne in der App <b>Einstellungen › Name, Team und Karte</b>, wähle dein <b>Land</b>, setze den Haken bei <b>Auf der Weltkarte mitzählen (nur das Land)</b> und klicke auf <b>Speichern</b>.',
+        map_intro: '<b>So erscheint dein Land hier:</b> Öffne in der App die <b>Einstellungen</b> und dort den Reiter mit <b>Team und Karte</b>, wähle dein <b>Land</b>, setze den Haken bei <b>Auf der Weltkarte mitzählen (nur das Land)</b> und klicke auf <b>Speichern</b>.',
         map_privacy: 'Die Karte zeigt alle Angemeldeten, auch wenn sie gerade nicht rechnen. Länder nur mit Zustimmung: keine Städte, keine Standorte, keine Namen. „Anonymous“ sind alle Angemeldeten ohne Team und ohne Land. Sie stehen symbolisch bei den Malediven, das ist nicht ihr Standort.',
         anonymous_map: 'Anonymous (symbolisch)',
         miner: 'qli-Client', miner_new: 'neue Version bei qli', miner_mandatory: 'Pflicht-Update', miner_pending: 'noch nicht freigegeben',
         disc_label: 'Haftungsausschluss:', disc_text: 'Qubic@home ist eine Beta-Version und ein unabhängiges Community-Projekt, kein offizielles Produkt von Qubic oder qubic.li. Netzwerkdaten stammen von rpc.qubic.org, Kurse und die aktuelle Aufgabe des Netzwerks von report.qubic.tools, die Umrechnung in Euro von der Europäischen Zentralbank, neue Miner-Versionen von GitHub, die Ländergrenzen der Karte von Natural Earth. Keine Gewähr für Vollständigkeit, Richtigkeit oder Verfügbarkeit der Daten. Keine Finanz- oder Steuerberatung.' },
-  en: { title: 'Qubic@home – Server', running: 'Server is running.', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
-        registered: 'Registered devices', connected: 'Connected now', active: 'Active now', leaderboard: 'Leaderboard', rank: 'Rank', name: 'Name', team: 'Team', solutions: 'Confirmed solutions',
-        teams: 'Teams', teams_intro: '<b>How to get your team listed here:</b> In the app, open <b>Settings › Name, team and map</b>, pick an existing one under <b>Team</b> or choose <b>Create your own team …</b>, then click <b>Save</b>. As long as you have not entered a team, you count towards the group "Anonymous".',
-        rate_note: 'To protect privacy, "–" is shown here if the performance of a single person could otherwise be read off, for example when only one person in a team is computing right now.',
+  en: { title: 'Qubic@home – Server', running: 'Server is running.', version: 'Version', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
+        registered: 'Registered devices', connected: 'Connected now', active: 'Active now', rank: 'Rank', team: 'Team',
+        teams: 'Teams', teams_intro: '<b>How to get your team listed here:</b> In the app, open <b>Settings</b> and there the tab with <b>team and map</b>, pick an existing one under <b>Team</b> or choose <b>Create your own team …</b>, then click <b>Save</b>. As long as you have not entered a team, you count towards the group "Anonymous".',
+        rate_note: 'Performance: current total of the team, reported by the apps from version 0.0.5 on. The server neither stores nor shows names of people. If only one person in a team is computing, the total is their performance.',
         members: 'Members', solutions_epoch: 'Confirmed solutions (epoch)', no_teams: 'No teams yet',
-        empty: 'No data yet', waiting: 'Data will follow once qubic.li provides confirmed solutions per device.', demo: 'Demo data (pool adapter "demo")',
+        waiting: 'Confirmed solutions and ranks will follow once qubic.li provides them per device.', demo: 'Demo data (pool adapter "demo")',
         projects: 'Projects', projects_intro: 'Your computer can work for these projects in the app. Rewards go directly to the Qubic address shown.',
         no_projects: 'No projects yet.', address: 'Public Qubic ID', copy: 'Copy', copied: 'Copied',
         pending: 'Address coming soon – not yet selectable in the app', supporters: 'Registered devices', supporters_active: 'Mining right now',
@@ -214,7 +211,7 @@ const TEXT = {
         guide: 'Guide',
         map: 'World map', map_label: 'World map of registered participants by country', country: 'Country', participants: 'Participants',
         participant_one: 'participant', participant_other: 'participants', no_countries: 'Nobody on the map yet',
-        map_intro: '<b>How to get your country listed here:</b> In the app, open <b>Settings › Name, team and map</b>, select your <b>country</b>, tick <b>Count me on the world map (country only)</b> and click <b>Save</b>.',
+        map_intro: '<b>How to get your country listed here:</b> In the app, open <b>Settings</b> and there the tab with <b>team and map</b>, select your <b>country</b>, tick <b>Count me on the world map (country only)</b> and click <b>Save</b>.',
         map_privacy: 'The map shows everyone registered, even if they are not computing right now. Countries only with consent: no cities, no locations, no names. "Anonymous" is everyone registered without a team and without a country. They are placed on the Maldives symbolically, which is not their location.',
         anonymous_map: 'Anonymous (symbolic)',
         miner: 'qli client', miner_new: 'new version at qli', miner_mandatory: 'mandatory update', miner_pending: 'not approved yet',
@@ -297,15 +294,23 @@ function render() {
   document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-  const { net = {}, lb = {}, map = {}, ov = null, tm = {}, ms = {} } = last || {};
+  const { net = {}, map = {}, ov = null, tm = {}, ms = {}, hl = {} } = last || {};
+  $('version').textContent = hl.version ? `${t('version')} ${hl.version}` : '';
   // Freigegebene qli-Version; gibt es bei qli eine neuere, steht sie daneben (Freigabe: npm run miner:release)
   const pending = ms.updatePending && ms.latest
     ? ` · <span class="demo">${esc(t('miner_new'))}: ${esc(ms.latest.version)}${ms.latest.mandatory ? ` (${esc(t('miner_mandatory'))})` : ''}, ${esc(t('miner_pending'))}</span>` : '';
   $('miner').innerHTML = ms.approved ? `· ${esc(t('miner'))} ${esc(ms.approved.version)}${pending}` : '';
-  const teamRows = [...(tm.teams ?? []), ...(tm.anonymous?.members > 0 ? [tm.anonymous] : [])];
+  // Mit bestätigten Lösungen ist die Liste eine Rangliste; ohne (Pool liefert noch nichts) nach Mitgliedern. „Anonymous“ hat keinen Platz.
+  const ranked = tm.waiting === false;
+  const list = [...(tm.teams ?? [])];
+  if (ranked) list.sort((a, b) => b.solutions - a.solutions || b.members - a.members);
+  const teamRows = list.map((r, i) => ({ ...r, rank: r.solutions > 0 ? i + 1 : null }));
+  if (tm.anonymous?.members > 0) teamRows.push(tm.anonymous);
+  $('rank-head').hidden = !ranked;
+  $('teams-waiting').hidden = tm.waiting !== true;
   $('teams').innerHTML = teamRows.length
-    ? teamRows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtRate(r.its)}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
-    : `<tr><td colspan="4">${esc(t('no_teams'))}</td></tr>`;
+    ? teamRows.map((r) => `<tr>${ranked ? `<td class="num">${fmtNum(r.rank)}</td>` : ''}<td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtRate(r.its)}</td><td class="num">${ranked ? fmtNum(r.solutions) : '–'}</td></tr>`).join('')
+    : `<tr><td colspan="5">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
   // feste Texte aus TEXT, keine Daten
   $('legend').innerHTML = t('legend');
@@ -320,28 +325,21 @@ function render() {
   $('connected').textContent = fmtNum(map.connectedDevices);
   $('active-card').hidden = map.waiting !== false; // ohne bestätigte Lösungen vom Pool gibt es nichts zu zeigen
   $('active').textContent = fmtNum(map.activeParticipants);
-  $('demo').innerHTML = lb.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
-  $('rows').innerHTML = lb.rows?.length
-    ? lb.rows.map((r) => `<tr><td class="num">${fmtNum(r.rank)}</td><td>${esc(r.name)}</td><td>${esc(r.team ?? 'Anonymous')}</td><td class="num">${fmtNum(r.solutions)}</td></tr>`).join('')
-    : `<tr><td colspan="4">${esc(t(lb.waiting ? 'waiting' : 'empty'))}</td></tr>`;
+  $('demo').innerHTML = tm.demo ? `<span class="demo">${esc(t('demo'))}</span>` : '';
 }
 
 async function load() {
-  const [net, lb, map, ov, tm, ms] = await Promise.all(['/v1/network', '/v1/leaderboard', '/v1/map', '/v1/projects/overview', '/v1/teams', '/v1/miner/status'].map((u) => fetch(u).then((r) => r.json()).catch(() => ({}))));
-  last = { net, lb, map, ov, tm, ms };
-  if (autoTab) showTab(lb.waiting === false ? 'leaderboard' : 'teams', false, true);
+  const [net, map, ov, tm, ms, hl] = await Promise.all(['/v1/network', '/v1/map', '/v1/projects/overview', '/v1/teams', '/v1/miner/status', '/health'].map((u) => fetch(u).then((r) => r.json()).catch(() => ({}))));
+  last = { net, map, ov, tm, ms, hl };
   render();
 }
 
-// Tabs: Rangliste, Teams, Projekte, Weltkarte, Anleitung. Der gewählte Tab steht in der Adresse (#projekte), so lässt er sich verlinken.
-// Die Anleitung ist auch unter #guide erreichbar (für englische Links).
-const TABS = { leaderboard: 'rangliste', teams: 'teams', projects: 'projekte', map: 'weltkarte', guide: 'anleitung' };
-const HASH_ALIAS = { '#guide': 'guide' };
-// Ohne Wahl des Besuchers: Teams, solange der Pool keine bestätigten Lösungen liefert, danach die Rangliste.
-let autoTab = true;
+// Tabs: Teams, Projekte, Weltkarte, Anleitung. Der gewählte Tab steht in der Adresse (#projekte), so lässt er sich verlinken.
+// Die Anleitung ist auch unter #guide erreichbar (für englische Links), Apps bis 0.0.5 öffnen noch #rangliste.
+const TABS = { teams: 'teams', projects: 'projekte', map: 'weltkarte', guide: 'anleitung' };
+const HASH_ALIAS = { '#guide': 'guide', '#rangliste': 'teams' };
 function showTab(name, focus = false, auto = false) {
   if (!(name in TABS)) name = 'teams';
-  autoTab = auto;
   for (const key of Object.keys(TABS)) {
     const on = key === name;
     const tab = $(`tab-${key}`);

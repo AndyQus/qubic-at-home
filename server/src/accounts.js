@@ -6,7 +6,8 @@ import { ANONYMOUS_TEAM } from './stats.js';
 
 // Kein Konto, keine Registrierung: Im Modus "self" genügt die Qubic-Adresse.
 // Wer für ein Projekt oder für Qubic@home rechnet, ist über sein Gerät bekannt.
-// Name, Team und Land gehören zum Gerät, die Adresse dient der Auszahlung. Weitere Geräte einer Adresse übernehmen
+// Team und Land gehören zum Gerät, Namen von Personen speichert der Server nicht (App bis 0.0.5 sendet noch einen,
+// er wird übergangen); die Adresse dient der Auszahlung. Weitere Geräte einer Adresse übernehmen
 // zunächst das Profil des ersten. Trägt eines etwas anderes ein, bekommt es ein eigenes Profil (updateProfile):
 // Die Adresse ist öffentlich, sie allein darf nie reichen, um das Profil eines anderen zu ändern.
 
@@ -77,9 +78,7 @@ function requireOwner(db, deviceId) {
 // Das Gerät bekommt dann ein eigenes. Ohne echte Änderung passiert nichts, sonst würde schon Speichern trennen.
 export function updateProfile(db, deviceId, body) {
   const p = profileOf(db, deviceId);
-  const name = body.name === undefined ? p.name : cleanText(body.name, 3, 24);
   let team = body.team === undefined ? p.team : body.team === null ? null : cleanText(body.team, 3, 32);
-  if (name === null && body.name !== undefined) throw new HttpError(400, 'Name: 3–24 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
   if (team === null && body.team) throw new HttpError(400, 'Team: 3–32 Zeichen, Buchstaben, Ziffern, Leerzeichen . _ - @');
   // „Anonymous“ ist die Gruppe aller ohne Team und kein eigenes Team
   if (team?.toLowerCase() === ANONYMOUS_TEAM.toLowerCase()) team = null;
@@ -96,15 +95,15 @@ export function updateProfile(db, deviceId, body) {
     if (!isCountry(body.country)) throw new HttpError(400, 'Für die Karte wird das Land gebraucht (z. B. DE)');
     showOnMap = 1; country = body.country;
   }
-  if (name === p.name && team === p.team && showOnMap === p.show_on_map && country === p.country) return getProfile(db, deviceId);
+  if (team === p.team && showOnMap === p.show_on_map && country === p.country) return getProfile(db, deviceId);
   if (p.owner_device === deviceId) {
-    db.prepare('UPDATE participants SET name = ?, team = ?, show_on_map = ?, country = ?, city = NULL, lat = NULL, lon = NULL WHERE key = ?')
-      .run(name, team, showOnMap, country, p.key);
+    db.prepare('UPDATE participants SET team = ?, show_on_map = ?, country = ?, city = NULL, lat = NULL, lon = NULL WHERE key = ?')
+      .run(team, showOnMap, country, p.key);
   } else {
     transaction(db, () => {
       const key = randomUUID();
-      db.prepare('INSERT INTO participants (key, owner_device, name, team, show_on_map, country, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(key, deviceId, name, team, showOnMap, country, now());
+      db.prepare('INSERT INTO participants (key, owner_device, team, show_on_map, country, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(key, deviceId, team, showOnMap, country, now());
       db.prepare('UPDATE devices SET participant = ? WHERE device_id = ?').run(key, deviceId);
     });
   }
@@ -117,7 +116,7 @@ export function getProfile(db, deviceId) {
   return {
     deviceId, alias: d.alias, mode: d.mode, payoutAddress: d.address, projectId: d.project_id,
     isOwner: p.owner_device === deviceId,
-    name: p.name, team: p.team, showOnMap: !!p.show_on_map, country: p.country ?? null,
+    team: p.team, showOnMap: !!p.show_on_map, country: p.country ?? null,
   };
 }
 

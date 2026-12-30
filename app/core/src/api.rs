@@ -253,10 +253,10 @@ mod tests {
         let v = api.post_plain(&base, "/v1/devices/register", &serde_json::json!({ "publicKey": key.public_x(), "mode": "self", "address": addr })).await.unwrap();
         let d: Device = serde_json::from_value(v).unwrap();
         assert_eq!(d.payout_address, addr);
-        let me = api.signed(&base, "PUT", "/v1/me", Some(&serde_json::json!({ "name": "Test Rust", "team": "Team Test" })), &key, &d.device_id).await.unwrap();
+        let me = api.signed(&base, "PUT", "/v1/me", Some(&serde_json::json!({ "team": "Team Test" })), &key, &d.device_id).await.unwrap();
         assert_eq!(me["team"], "Team Test");
         let me2 = api.signed(&base, "GET", "/v1/me", None, &key, &d.device_id).await.unwrap();
-        assert_eq!(me2["name"], "Test Rust");
+        assert_eq!(me2["team"], "Team Test");
         let rate = api.signed(&base, "PUT", "/v1/me/rate", Some(&serde_json::json!({ "its": 21.5 })), &key, &d.device_id).await.unwrap();
         assert_eq!(rate["ok"], true);
         // Gleichzeitige Anfragen dürfen sich nicht überholen (sonst „Anfrage wurde schon verwendet“)

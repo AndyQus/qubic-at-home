@@ -6,7 +6,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS participants (
   key          TEXT PRIMARY KEY,           -- Qubic-Adresse (Modus "self"), Geräte-ID (Projekt) oder UUID (eigenes Profil eines weiteren Geräts)
   owner_device TEXT NOT NULL,              -- nur dieses Gerät darf das Profil ändern
-  name         TEXT,
+  name         TEXT,                       -- unbenutzt und immer leer (siehe migrate)
   team         TEXT,
   show_on_map  INTEGER NOT NULL DEFAULT 0,
   city         TEXT,
@@ -69,12 +69,14 @@ export function openDb(path) {
 }
 
 // Weltkarte nur noch pro Land: Spalte country ergänzen, frühere Stadt- und Koordinatenangaben löschen.
+// Namen von Personen werden nicht mehr gespeichert: früher eingetragene löschen.
 function migrate(db) {
   const cols = db.prepare('PRAGMA table_info(participants)').all().map((c) => c.name);
   if (!cols.includes('country')) db.exec('ALTER TABLE participants ADD COLUMN country TEXT');
   // Leistung, die die App selbst meldet (it/s, Kerne und Grafikkarte zusammen), und wann. Nur der letzte Wert.
   const dev = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
   if (!dev.includes('rate_its')) db.exec('ALTER TABLE devices ADD COLUMN rate_its REAL; ALTER TABLE devices ADD COLUMN rate_at INTEGER');
+  db.exec('UPDATE participants SET name = NULL WHERE name IS NOT NULL');
   db.exec('UPDATE participants SET city = NULL, lat = NULL, lon = NULL WHERE city IS NOT NULL OR lat IS NOT NULL OR lon IS NOT NULL');
 }
 

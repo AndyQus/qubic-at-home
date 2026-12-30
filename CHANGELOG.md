@@ -4,14 +4,20 @@
 
 All parts (desktop app, agent, server, companion app) share a single version number following [Semantic Versioning](https://semver.org/). Until 1.0.0 interfaces may still change.
 
+## [Unreleased]
+
+- **App without names of people:** the field *Name (public)* and the leaderboard by person are gone. The settings tab is now called *Team and map*, and the leaderboard only shows teams.
+
 ## [0.0.5] – 2026-12-30
 
-- **Name, team and country can be set freely on every PC:** until now only the first device of a Qubic address could change them; on all others the fields were locked, even after changing the recipient or reinstalling. Now an additional device first takes over the existing profile and gets its own as soon as you change something there. The profile of the other devices stays unchanged. With the transfer code, PCs with the same address share one profile again.
+- **Team and country can be set freely on every PC:** until now only the first device of a Qubic address could change them; on all others the fields were locked, even after changing the recipient or reinstalling. Now an additional device first takes over the existing profile and gets its own as soon as you change something there. The profile of the other devices stays unchanged. With the transfer code, PCs with the same address share one profile again.
+- **No names of people on the server any more:** it stores no names, shows none and has deleted those entered earlier. App 0.0.5 still has the field *Name (public)*, but it has no effect. The leaderboard by person is gone from the server web page; instead, the *Teams* tab shows ranks as soon as qubic.li provides confirmed solutions.
 - Saving other settings no longer overwrites the team if the server was unreachable when the settings were opened.
-- **Total performance on the server web page:** a new tile adds up the current performance (it/s, cores and graphics card) of all devices, and the *Teams* tab shows it per team in its own column, for privacy only when at least two members are computing. For this, the app and the service for rented servers report their current performance to the Qubic@home server once a minute, nothing else. Older app versions do not report it and are not included.
+- **Total performance on the server web page:** a new tile adds up the current performance (it/s, cores and graphics card) of all devices, and the *Teams* tab shows it per team in its own column, even if only one member is computing. For this, the app and the service for rented servers report their current performance to the Qubic@home server once a minute, nothing else. Older app versions do not report it and are not included.
 - **Connected now** also counts rented servers running this version.
+- The server web page and `/health` show the server version.
 - The two price tiles are gone from the server web page; the app still shows the price.
-- **Easier start on the server web page:** a **Download the app** button at the top leads straight to the downloads, and the page opens with the *Teams* tab as long as there are no confirmed solutions for the leaderboard. **Active now** only appears once the pool provides confirmed solutions.
+- **Easier start on the server web page:** a **Download the app** button at the top leads straight to the downloads, and the page opens with the *Teams* tab. **Active now** only appears once the pool provides confirmed solutions.
 - The server records the hourly average of the total performance for a later chart: totals only, no devices or people.
 
 ## [0.0.4] – 2026-12-30
