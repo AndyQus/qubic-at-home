@@ -8,7 +8,7 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 Erste öffentliche Version **0.0.3**.
 
-- **Computer-App für Windows und Linux.** Holt den offiziellen Miner (qli-Client von qubic.li) selbst, prüft Signatur (Ed25519) und SHA-256-Prüfsumme und rechnet mit den freigegebenen Kernen: ab Werk die Hälfte der logischen Prozessoren, immer; wahlweise nur, wenn der PC nicht benutzt wird, oder nach Zeitplan. Die Grafikkarte kann mitrechnen.
+- **Computer-App für Windows und Linux.** Holt den offiziellen Miner des Pools qubic.li (qli-Client) selbst, prüft Signatur (Ed25519) und SHA-256-Prüfsumme und rechnet mit den freigegebenen Kernen: ab Werk die Hälfte der logischen Prozessoren, immer; wahlweise nur, wenn der PC nicht benutzt wird, oder nach Zeitplan. Die Grafikkarte kann mitrechnen.
 - **Für wen.** Für mich (eigene Qubic-Adresse), für ein Projekt aus der signierten Projektliste, bis zu 2 weitere Empfänger mit fester Kernzahl und ab 6 freigegebenen Kernen 1 Kern für den Entwickler (bei der Einrichtung angezeigt, einstellbar, auch 0). Jeder Empfänger hat einen eigenen Miner.
 - **Meine Rechner.** Weitere PCs im Netzwerk per Einmal-Code koppeln, gemietete Ubuntu-Server per SSH einrichten (Dienst `qubic-at-home-agent`), alle über TLS mit festem Zertifikat und signierten Befehlen steuern.
 - **Überblick.** Laufendes Protokoll des Miners, Lösungen und Leistung, Epoche und Kurs, Rangliste und Teams, Weltkarte (nur Länder, nur mit Zustimmung), Auszahlungen mit Kursen und CSV-Export, Animationen *Neuronen* und *Gehirn*.

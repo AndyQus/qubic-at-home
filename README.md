@@ -18,7 +18,7 @@ The screenshots come from the browser preview with sample data; the Qubic addres
 
 Qubic@home consists of these parts:
 
-- **Desktop app** (Windows, Linux): downloads the official Qubic miner (qli-Client by qubic.li) by itself, checks its signature and checksum, and computes with as many cores as you release (by default half of the logical processors, always). Optionally it only computes while you are not using the PC, or on a schedule. It shows what the AI is currently training on, a leaderboard, a world map and your payouts. The interface is available in English and German.
+- **Desktop app** (Windows, Linux): downloads the official miner of the qubic.li pool (qli-Client) by itself, checks its signature and checksum, and computes with as many cores as you release (by default half of the logical processors, always). Optionally it only computes while you are not using the PC, or on a schedule. It shows what the AI is currently training on, a leaderboard, a world map and your payouts. The interface is available in English and German.
 - **"My computers"**: one app controls any number of further computers. Other PCs on your own network (Windows or Linux with the app) are paired with a one-time code; rented Ubuntu servers without a screen are set up via IP address and SSH access. After that the app controls all of them encrypted (TLS with a pinned certificate, signed commands) and shows them in one overview.
 - **Server** (`docker compose`): distributes the signed miner release and the signed project list, and collects leaderboard, map, network and price data.
 - **Companion app** for iPhone and Android (no mining): planned, not available yet.

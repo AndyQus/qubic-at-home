@@ -6,7 +6,7 @@
 
 Zwei neue Teile, alles andere existiert bereits:
 
-1. **Computer-App** (Windows, Linux) steuert den offiziellen Miner, zeigt Status, Rangliste und Karte und protokolliert Auszahlungen lokal.
+1. **Computer-App** (Windows, Linux) steuert den offiziellen Miner des Pools qubic.li (qli-Client), zeigt Status, Rangliste und Karte und protokolliert Auszahlungen lokal.
 2. **Server** liest bestätigte Arbeit beim Pool, Netzwerkzustand bei der Qubic-RPC und Kurse bei report.qubic.tools, und verteilt alles an die Apps.
 
 ```

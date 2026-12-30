@@ -6,7 +6,7 @@
 
 Two new parts; everything else already exists:
 
-1. **Desktop app** (Windows, Linux) controls the official miner, shows status, leaderboard and map, and logs payouts locally.
+1. **Desktop app** (Windows, Linux) controls the official miner of the qubic.li pool (qli-Client), shows status, leaderboard and map, and logs payouts locally.
 2. **Server** reads confirmed work from the pool, network state from the Qubic RPC and prices from report.qubic.tools, then distributes everything to the apps.
 
 ```
