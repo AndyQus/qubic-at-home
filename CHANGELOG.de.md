@@ -6,6 +6,8 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 ## [Unreleased]
 
+- **Weltkarte der App zeigt alle Angemeldeten:** wie die Server-Webseite, sofort und unabhängig von bestätigten Lösungen (Länder nur mit Zustimmung, „Anonymous“ symbolisch bei den Malediven). Bisher blieb sie leer, solange qubic.li keine bestätigten Lösungen je Gerät liefert. Daneben steht, wie viele Geräte gerade rechnen, verbunden und angemeldet sind.
+
 ## [0.0.6] – 2026-12-30
 
 - **Teams unter der Weltkarte, keine Rangliste mehr:** Die Ansicht *Rangliste* der App entfällt. Unter der *Weltkarte* stehen jetzt alle Teams mit Mitgliedern, aktueller Leistung und bestätigten Lösungen, ohne Plätze. Karte und Teams aktualisieren sich alle 30 Sekunden, solange die Ansicht offen ist.

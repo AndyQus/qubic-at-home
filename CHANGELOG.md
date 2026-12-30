@@ -6,6 +6,8 @@ All parts (desktop app, agent, server, companion app) share a single version num
 
 ## [Unreleased]
 
+- **The world map of the app shows everyone registered:** like the server web page, right away and regardless of confirmed solutions (countries only with consent, "Anonymous" symbolically at the Maldives). Until now it stayed empty while qubic.li does not provide confirmed solutions per device. Next to it you see how many devices are computing, connected and registered.
+
 ## [0.0.6] – 2026-12-30
 
 - **Teams below the world map, no more leaderboard:** the *Leaderboard* view of the app is gone. Below the *World map* there are now all teams with members, current performance and confirmed solutions, without ranks. Map and teams refresh every 30 seconds while the view is open.

@@ -93,7 +93,7 @@ Deliberately **not**: "X % CPU time" via on/off cycling (temperature swings, har
 2. Only pool-confirmed work counts for the leaderboard and rewards.
 3. No hidden mode; mining only with explicit consent.
 4. Random numbers only from the system's secure random generator.
-5. World map only with consent and only per country (ISO code, e.g. `DE`): no city, no coordinates; the server only outputs the count per country. Never counts for rewards. The server deletes any previous city data on start. Participants without a team and country appear on the web page only as a total, placed on the Maldives (`MV`) symbolically and labelled as such.
+5. World map only with consent and only per country (ISO code, e.g. `DE`): no city, no coordinates; the server only outputs the count per country. Never counts for rewards. The server deletes any previous city data on start. Participants without a team and country appear in the app and on the web page only as a total, placed on the Maldives (`MV`) symbolically and labelled as such.
 
 ## Local testing
 
@@ -354,7 +354,7 @@ App and server website draw the same map from one file: `app/ui/worldmap.js` and
 
 - No library or map service at runtime: the map works offline, the app's strict CSP stays unchanged, and no third party sees who opens the map.
 - Data source: Natural Earth, Admin 0 Countries 1:110 million, version 5.1.2, public domain ("Made with Natural Earth"). Borders follow the actual course (de facto). Areas without an ISO code (Northern Cyprus, Somaliland) are drawn as a shape without a code and are never coloured.
-- Who counts: participants with consent and a country whose confirmed solutions at the pool have risen in the last 24 hours (`MAP_HOURS`), including across epoch changes. The "Currently active" metric continues to use `ACTIVE_MINUTES` (15) and the current epoch. Without data from the pool (adapter `qubicli` not yet delivering) the map stays empty.
+- Who counts: all registered participants with consent and a country (`registered`), regardless of the pool, plus `anonymous` as a total. Apps up to 0.0.6 show `countries` instead: only those who delivered confirmed solutions in the last 24 hours (`MAP_HOURS`), so it stays empty while the pool delivers nothing.
 - Colouring: countries with participants green, opacity logarithmically by count (35–100 %). Tooltip with country name (`Intl.DisplayNames`) and count.
 - Regenerating (e.g. for a new Natural Earth version or new microstates in `app/ui/countries.js`): in `tools/worldmap` once `npm install`, then `npm run build`. d3-geo is only needed there.
 

@@ -67,7 +67,7 @@ export function teams(db) {
 // keine Städte, keine Koordinaten, keine Personen.
 // activeParticipants zählt dagegen alle, die gerade (letzte activeMinutes Minuten, aktuelle Epoche) liefern.
 // registeredDevices, registered (je Land, nur mit Zustimmung) und anonymous zählen alle Anmeldungen, auch ohne
-// bestätigte Arbeit. Daraus zeichnet die Webseite ihre Karte; die App zeigt countries.
+// bestätigte Arbeit. Daraus zeichnen Webseite und App ihre Karte; Apps bis 0.0.6 zeigen countries.
 export function mapPoints(db, activeMinutes, mapHours = 24) {
   const since = now() - activeMinutes * 60;
   const mapSince = now() - mapHours * 3600;

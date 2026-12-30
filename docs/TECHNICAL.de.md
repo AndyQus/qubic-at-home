@@ -93,7 +93,7 @@ Bewusst **nicht**: „X % CPU-Zeit“ per An/Aus-Takt (Temperaturwechsel, Hardwa
 2. Nur vom Pool bestätigte Arbeit zählt für Rangliste und Belohnungen.
 3. Kein unsichtbarer Modus; Mining nur nach ausdrücklicher Zustimmung.
 4. Zufallszahlen nur aus dem sicheren Zufallsgenerator des Systems.
-5. Weltkarte nur mit Zustimmung und nur pro Land (ISO-Code, z. B. `DE`): keine Stadt, keine Koordinaten; der Server gibt nur die Anzahl je Land aus. Zählt nie für Belohnungen. Frühere Stadtangaben löscht der Server beim Start. Teilnehmer ohne Team und Land erscheinen auf der Webseite nur als Summe, symbolisch bei den Malediven (`MV`) und so beschriftet.
+5. Weltkarte nur mit Zustimmung und nur pro Land (ISO-Code, z. B. `DE`): keine Stadt, keine Koordinaten; der Server gibt nur die Anzahl je Land aus. Zählt nie für Belohnungen. Frühere Stadtangaben löscht der Server beim Start. Teilnehmer ohne Team und Land erscheinen in App und Webseite nur als Summe, symbolisch bei den Malediven (`MV`) und so beschriftet.
 
 ## Lokal testen
 
@@ -354,7 +354,8 @@ App und Webseite des Servers zeichnen dieselbe Karte aus einer Datei: `app/ui/wo
 
 - Keine Bibliothek und kein Kartendienst zur Laufzeit: Die Karte funktioniert offline, die strenge CSP der App bleibt unverändert, und kein Dritter sieht, wer die Karte öffnet.
 - Datenquelle: Natural Earth, Admin 0 Countries 1:110 Mio., Version 5.1.2, gemeinfrei („Made with Natural Earth“). Grenzen nach dem tatsächlichen Verlauf (de facto). Gebiete ohne ISO-Code (Nordzypern, Somaliland) werden als Fläche ohne Code gezeichnet und nie eingefärbt.
-- Wer zählt: Teilnehmer mit Zustimmung und Land, deren bestätigte Lösungen beim Pool in den letzten 24 Stunden gestiegen sind (`MAP_HOURS`), auch über den Epochenwechsel. Die Kennzahl „Gerade aktiv“ nutzt weiter `ACTIVE_MINUTES` (15) und die aktuelle Epoche. Ohne Daten vom Pool (Adapter `qubicli` liefert noch nichts) bleibt die Karte leer.\n- Einfärbung: Länder mit Teilnehmern grün, Deckkraft logarithmisch nach Anzahl (35–100 %). Tooltip mit Landesname (`Intl.DisplayNames`) und Anzahl.
+- Wer zählt: alle angemeldeten Teilnehmer mit Zustimmung und Land (`registered`), unabhängig vom Pool, dazu `anonymous` als Summe. Apps bis 0.0.6 zeigen stattdessen `countries`: nur wer in den letzten 24 Stunden (`MAP_HOURS`) bestätigte Lösungen geliefert hat, also leer, solange der Pool nichts liefert.
+- Einfärbung: Länder mit Teilnehmern grün, Deckkraft logarithmisch nach Anzahl (35–100 %). Tooltip mit Landesname (`Intl.DisplayNames`) und Anzahl.
 - Neu erzeugen (z. B. bei neuer Natural-Earth-Version oder neuen Kleinstaaten in `app/ui/countries.js`): in `tools/worldmap` einmal `npm install`, dann `npm run build`. d3-geo wird nur dort gebraucht.
 
 ## Signierte Dateien

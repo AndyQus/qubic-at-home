@@ -630,15 +630,25 @@ async function loadMap() {
   try {
     const [map, net] = await Promise.all([invoke('server_get', { path: '/v1/map' }), invoke('server_get', { path: '/v1/network' })]);
     $('demo-map').hidden = !map.demo;
-    $('m-active').textContent = map.waiting ? '–' : fmtNum(map.activeParticipants);
+    $('m-active').textContent = fmtNum(map.computingDevices);
+    $('m-devices').textContent = map.registeredDevices == null ? '' : t('map.devices').replace('{connected}', fmtNum(map.connectedDevices)).replace('{registered}', fmtNum(map.registeredDevices));
     $('m-network').textContent = fmtNum(net.activeAddresses);
     const tb = $('m-countries'); tb.replaceChildren();
-    const list = map.countries || [];
-    if (!list.length) tb.appendChild(row([[t(map.waiting ? 'pool.waiting' : 'map.no_countries')]]));
+    // Wie auf der Webseite: alle Angemeldeten mit freigegebenem Land, unabhängig vom Pool (ältere Server kennen nur countries).
+    // Angemeldete ohne Team und Land stehen als eigene Zeile und symbolischer Punkt (Malediven) getrennt von echten Ländern.
+    const list = map.registered ?? map.countries ?? [];
+    const anon = map.anonymous?.count > 0 ? map.anonymous : null;
+    if (anon) tb.appendChild(row([[t('map.anonymous')], [fmtNum(anon.count), 1]]));
+    if (!list.length && !anon) tb.appendChild(row([[t('map.no_countries')]]));
     for (const c of list) tb.appendChild(row([[countryName(c.country)], [fmtNum(c.count), 1]]));
-    const key = lang + JSON.stringify(list);
+    const key = lang + JSON.stringify([list, anon]);
     if (key === mapDrawn) return;
-    drawWorldMap($('worldmap'), Object.fromEntries(list.map((c) => [c.country, c.count])), countryName,
+    const counts = Object.fromEntries(list.map((c) => [c.country, c.count]));
+    const real = anon ? counts[anon.country] ?? 0 : 0;
+    if (anon) counts[anon.country] = real + anon.count;
+    const nameOf = (code) => (code !== anon?.country ? countryName(code)
+      : real ? `${countryName(code)} + ${t('map.anonymous')}` : t('map.anonymous'));
+    drawWorldMap($('worldmap'), counts, nameOf,
       (n) => `${fmtNum(n)} ${t(n === 1 ? 'map.tip_one' : 'map.tip_other')}`);
     mapDrawn = key;
   } catch { if (!mapDrawn) $('m-active').textContent = t('err.server'); } // sonst bleibt der letzte Stand stehen
