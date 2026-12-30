@@ -4,6 +4,10 @@
 
 Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnummer nach [Semantic Versioning](https://semver.org/lang/de/). Bis 1.0.0 können sich Schnittstellen noch ändern.
 
+## [0.0.2] – 2026-12-30
+
+- **Qubic Core-Entwicklerteam unterstützen.** Die öffentliche Qubic-ID des Teams steht jetzt in der signierten Projektliste, das Projekt (Kürzel `CORE`) ist damit in der App als Empfänger wählbar. Die App lädt die Liste vom Server, ein App-Update ist dafür nicht nötig.
+
 ## [0.0.1] – 2026-12-27
 
 Erste öffentliche Version **0.0.1**.

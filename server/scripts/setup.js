@@ -174,11 +174,10 @@ async function main() {
         address, website: 'https://report.qubic.tools',
       },
       {
-        // Adresse wird nachgetragen. Solange sie leer ist, bleibt das Projekt aus der signierten Liste draußen.
         id: 'core-dev', name: 'Qubic Core-Entwicklerteam', short: 'CORE',
         description_de: 'Das Core-Team entwickelt die Grundlage des Qubic-Netzwerks: die Node-Software, das Protokoll und Aigarth. Ohne diese Arbeit gäbe es keine Epochen, keine Rechenaufgaben und keine Belohnungen für Miner. Wer das Team unterstützt, hilft dabei, dass Qubic sicher, offen und unabhängig weiterentwickelt wird.',
         description_en: 'The core team builds the foundation of the Qubic network: the node software, the protocol and Aigarth. Without their work there would be no epochs, no computing tasks and no rewards for miners. Supporting the team helps keep Qubic secure, open and independently developed.',
-        address: '', website: 'https://qubic.org',
+        address: 'TQYIGUNHHFAFEBXMHAJLYXVRVEBBKQORMYZTSVWJEDJMCOZZFLFDTTXBHIEG', website: 'https://qubic.org',
       },
     ];
     writeFileSync(listFile, JSON.stringify(list, null, 2));

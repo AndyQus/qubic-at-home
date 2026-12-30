@@ -14,7 +14,7 @@ Einfachheit zuerst. Jede Funktion muss die Frage bestehen: Versteht ein normaler
 
 | Phase | Dauer | Ergebnis | Weiter nur, wenn |
 | --- | --- | --- | --- |
-| 1. Klären | 2–4 Wochen | qubic.li-Konto reaktiviert, Schnittstelle pro Adresse und Name angefragt, Erlaubnis zum Einbinden des Clients | Pool liefert bestätigte Daten |
+| 1. Klären | 2–4 Wochen | Schnittstelle pro Adresse und Name bei qubic.li angefragt, Erlaubnis zum Einbinden des Clients | Pool liefert bestätigte Daten |
 | 2. Test zu Hause | 4–6 Wochen | Mining mit eigenem Rechner, Server lokal per `docker compose` | Alles läuft stabil auf dem eigenen PC |
 | 3. Erste Version | 2–3 Monate | Windows- und Linux-App, Begleit-App, Rangliste, Karte, Projekte | 50 Testnutzer laufen stabil |
 | 4. Öffentlicher Server | 1–2 Wochen | Docker-Instanz unter qubic-at-home.qubic.tools (Image `andyqus/qubic-at-home`) | Core-Team stellt Instanz bereit |
@@ -70,9 +70,9 @@ Der Bildschirmschoner passt gut zur App: Er springt an, wenn niemand den PC benu
 
 ## Offene Aufgaben
 
-- [ ] qubic.li-Konto reaktivieren und Schnittstelle anfragen
+- [ ] Schnittstelle pro Name bei qubic.li anfragen
 - [ ] Erlaubnis zum Einbinden des qli-Clients schriftlich einholen
-- [ ] Core-Team: Docker-Instanz und Subdomain anfragen
+- [x] Core-Team: Docker-Instanz und Subdomain anfragen
 - [ ] Idee in der Qubic-Community vorstellen
 - [ ] Steuertexte von einem Steuerberater prüfen lassen
 - [ ] „Meine Rechner“ auf einem echten gemieteten Ubuntu-Server testen (Firewall des Anbieters, Port 7451)

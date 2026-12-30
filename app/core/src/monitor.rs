@@ -286,7 +286,7 @@ mod tcp_tests {
             [&[1u32][..], &r].concat()
         };
         assert!(linked6(&row("2001:db8::1", 7), &[7]));
-        assert!(linked6(&row("::ffff:145.239.192.166", 7), &[7]));
+        assert!(linked6(&row("::ffff:203.0.113.7", 7), &[7]));
         assert!(!linked6(&row("::1", 7), &[7]));
         assert!(!linked6(&row("::ffff:127.0.0.1", 7), &[7]));
         assert!(!linked6(&row("2001:db8::1", 8), &[7]));

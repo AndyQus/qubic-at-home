@@ -14,7 +14,7 @@ Simplicity first. Every feature must pass the test: can a normal person understa
 
 | Phase | Duration | Result | Continue only if |
 | --- | --- | --- | --- |
-| 1. Clarify | 2–4 weeks | qubic.li account reactivated, per-address-and-name interface requested, permission to include the client | Pool delivers confirmed data |
+| 1. Clarify | 2–4 weeks | per-address-and-name interface requested from qubic.li, permission to include the client | Pool delivers confirmed data |
 | 2. Home test | 4–6 weeks | Mining with own computer, server locally via `docker compose` | Everything runs stably on the own PC |
 | 3. First version | 2–3 months | Windows and Linux app, companion app (planned), leaderboard, map, projects | 50 test users run stably |
 | 4. Public server | 1–2 weeks | Docker instance at qubic-at-home.qubic.tools (image `andyqus/qubic-at-home`) | Core team provides instance |
@@ -70,9 +70,9 @@ The screensaver fits well with the app: it kicks in when nobody is using the PC,
 
 ## Open tasks
 
-- [ ] Reactivate qubic.li account and request per-name interface
+- [ ] Request per-name interface from qubic.li
 - [ ] Get written permission to include the qli client
-- [ ] Core team: request Docker instance and subdomain
+- [x] Core team: request Docker instance and subdomain
 - [ ] Present the idea in the Qubic community
 - [ ] Have the tax texts reviewed by a tax advisor
 - [ ] Test "My computers" on a real rented Ubuntu server (provider firewall, port 7451)

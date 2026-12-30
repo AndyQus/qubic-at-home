@@ -1,4 +1,4 @@
 {
-  "payload": "[{\"id\":\"core-dev\",\"name\":\"Qubic Core-Entwicklerteam\",\"short\":\"CORE\",\"description_de\":\"Das Core-Team entwickelt die Grundlage des Qubic-Netzwerks: die Node-Software, das Protokoll und Aigarth. Ohne diese Arbeit gäbe es keine Epochen, keine Rechenaufgaben und keine Belohnungen für Miner. Wer das Team unterstützt, hilft dabei, dass Qubic sicher, offen und unabhängig weiterentwickelt wird.\",\"description_en\":\"The core team builds the foundation of the Qubic network: the node software, the protocol and Aigarth. Without their work there would be no epochs, no computing tasks and no rewards for miners. Supporting the team helps keep Qubic secure, open and independently developed.\",\"website\":\"https://qubic.org\"}]",
-  "signature": "3ojDTBhwBuwX6kjqlYD4PYU4fhN54y19Uubd1+73ZHlFJdhu3O88H5ZH6wEZeAN8RX+Oa+du4PzEMwEOYuADCQ=="
+  "payload": "[]",
+  "signature": "fyn6x6N7CNA0LOYSE8jEOvCjCZC4oVfMKxprb40lcV6W8Mm5jxN1m2Iyxl7gBxDpP63Q4PChd56pfa9Aec2qDQ=="
 }
