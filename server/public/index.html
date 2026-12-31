@@ -59,8 +59,10 @@
   .links { margin-top: 12px; display: flex; gap: 16px; font-size: 14px; }
   a { color: #7FB2FF; }
   .short { display: inline-block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; font-weight: 600; color: #3DDC97; background: #0E131C; border: 1px solid #2B5A47; border-radius: 6px; padding: 2px 8px; vertical-align: middle; margin-left: 8px; }
-  .legend { font-size: 13px; line-height: 1.6; }
-  .legend code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #E6EDF5; background: #0E131C; border: 1px solid #243044; border-radius: 6px; padding: 1px 6px; }
+  /* Erklärungen zum Tab: Beschriftung mit ⓘ; der Text hängt unter der Zeile und bleibt in ihrer Breite */
+  .hints { position: relative; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 12px; font-size: 13px; color: #9FB3C8; }
+  .hints > span { display: inline-flex; align-items: center; gap: 6px; }
+  .hints .info::after { left: 0; right: 0; max-width: 620px; }
   .pending { display: inline-block; color: #9FB3C8; border: 1px dashed #4A6285; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
   .muted { color: #9FB3C8; font-size: 12px; }
   .tabs { display: flex; gap: 4px; margin: 28px 0 16px; box-shadow: inset 0 -1px #243044; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; } /* Linie als Schatten: Ein überstehender Rand der Reiter gäbe einen senkrechten Rollbalken */
@@ -169,9 +171,11 @@
   </section>
   <section role="tabpanel" id="panel-projects" aria-labelledby="tab-projects" hidden>
   <p data-i18n="projects_intro"></p>
-  <p class="muted legend" id="legend"></p>
+  <div class="hints">
+    <span><span data-i18n="live_title"></span><span class="info" data-i18n-tip="live_note" tabindex="0" role="img" aria-label="">i</span></span>
+    <span><span data-i18n="short_title"></span><span class="info" data-i18n-tip="legend" tabindex="0" role="img" aria-label="">i</span></span>
+  </div>
   <div class="projects" id="projects"></div>
-  <p class="muted" data-i18n="live_note" style="margin:8px 0 0"></p>
   <div class="card" style="margin-top:12px">
     <div class="label" data-i18n="submit_title"></div>
     <p style="margin:6px 0 0;font-size:14px;line-height:1.5"><span data-i18n="submit_text"></span> <span id="submit"></span></p>
@@ -207,10 +211,11 @@ const TEXT = {
         projects: 'Projekte', projects_intro: 'Für diese Projekte kann dein Computer in der App rechnen. Die Belohnung geht direkt an die angegebene Qubic-Adresse.',
         no_projects: 'Noch keine Projekte.', address: 'Öffentliche Qubic-ID', copy: 'Kopieren', copied: 'Kopiert',
         pending: 'Adresse folgt – noch nicht in der App wählbar',
-        live_note: 'Live aus den Meldungen der Apps, auch ohne bestätigte Lösung. „Rechnen gerade“: in den letzten 5 Minuten als rechnend gemeldet. Rechnende Geräte und Leistung melden die Apps ab Version 0.0.5; bis dahin steht dort „–“. Gezählt wird jedes Gerät, das dem Projekt Kerne oder die Grafikkarte gibt, mit dem Leistungsanteil für dieses Projekt; es kann bei mehreren Projekten zählen. Apps bis 0.0.6 melden keine Aufteilung: Sie zählen nur bei „Für ein Projekt“, mit ihrer gesamten Leistung.',
+        live_title: 'Zahlen je Projekt',
+        live_note: 'Live aus den Meldungen der Apps, auch ohne bestätigte Lösung. Gezählt wird jedes Gerät, das dem Projekt Kerne oder die Grafikkarte gibt, mit dem Leistungsanteil für dieses Projekt; es kann bei mehreren Projekten zählen. „Rechnen gerade“: in den letzten 5 Minuten als rechnend gemeldet. Apps bis 0.0.6 melden keine Aufteilung: Sie zählen nur bei „Für ein Projekt“, mit ihrer gesamten Leistung. „–“: noch keine Meldung, das können Apps erst ab Version 0.0.5.',
         website: 'Webseite',
         short_title: 'Kürzel im Protokoll der App',
-        legend: 'Im Protokoll der App endet jede Zeile mit Teil und Empfänger, z. B. <code>| CPU·CORE</code>. Dabei steht <code>ICH</code> für dich selbst, <code>ENT</code> für den Entwickler und das grüne Kürzel am Projektnamen für das Projekt (in der englischen App <code>YOU</code> und <code>DEV</code>).',
+        legend: 'Im Protokoll der App endet jede Zeile mit Teil und Empfänger, z. B. „| CPU·CORE“. Dabei steht „ICH“ für dich selbst, „ENT“ für den Entwickler und das grüne Kürzel am Projektnamen für das Projekt (in der englischen App „YOU“ und „DEV“).',
         submit_title: 'Projekt vorschlagen',
         submit_text: 'Du kennst ein Projekt, das Unterstützung verdient? Schlage es per Pull Request vor: einen Eintrag in server/projekte.json mit Name, Kürzel (höchstens 5 Zeichen), kurzer Beschreibung, Webseite und öffentlicher Qubic-ID. Nach der Prüfung wird die Liste neu signiert und erscheint hier und in der App.',
         submit_link: 'Zum Repository',
@@ -237,10 +242,11 @@ const TEXT = {
         projects: 'Projects', projects_intro: 'Your computer can work for these projects in the app. Rewards go directly to the Qubic address shown.',
         no_projects: 'No projects yet.', address: 'Public Qubic ID', copy: 'Copy', copied: 'Copied',
         pending: 'Address coming soon – not yet selectable in the app',
-        live_note: 'Live from the reports of the apps, even without a confirmed solution. "Computing now": reported as computing in the last 5 minutes. Apps report computing devices and performance from version 0.0.5 on; until then "–" is shown. Every device that gives the project cores or the graphics card is counted, with the share of its performance for this project; it can count for several projects. Apps up to 0.0.6 do not report how they are split: they only count with "For a project", with their entire performance.',
+        live_title: 'Figures per project',
+        live_note: 'Live from the reports of the apps, even without a confirmed solution. Every device that gives the project cores or the graphics card is counted, with the share of its performance for this project; it can count for several projects. "Computing now": reported as computing in the last 5 minutes. Apps up to 0.0.6 do not report how they are split: they only count with "For a project", with their entire performance. "–": no report yet, apps can only do this from version 0.0.5 on.',
         website: 'Website',
         short_title: 'Short code in the app log',
-        legend: 'In the app log, every line ends with part and recipient, e.g. <code>| CPU·CORE</code>. <code>YOU</code> stands for yourself, <code>DEV</code> for the developer, and the green code next to a project name for that project (in the German app <code>ICH</code> and <code>ENT</code>).',
+        legend: 'In the app log, every line ends with part and recipient, e.g. "| CPU·CORE". "YOU" stands for yourself, "DEV" for the developer, and the green code next to a project name for that project (in the German app "ICH" and "ENT").',
         submit_title: 'Suggest a project',
         submit_text: 'Know a project that deserves support? Suggest it via pull request: an entry in server/projekte.json with name, short code (up to 5 characters), short description, website and public Qubic ID. After review, the list is re-signed and appears here and in the app.',
         submit_link: 'Go to repository',
@@ -281,10 +287,10 @@ function renderProjects(ov) {
     } else {
       const sp = p.supporters ?? { devices: 0, connected: 0, computing: 0, its: null };
       const support = `<div class="stats num" style="margin:0 0 12px">
-            <div><div class="label">${esc(t('registered'))}</div><b>${esc(fmtNum(sp.devices))}</b></div>
             <div><div class="label">${esc(t('connected'))}</div><b>${esc(fmtNum(sp.connected))}</b></div>
             <div><div class="label">${esc(t('computing'))}</div><b>${esc(fmtNum(sp.computing))}</b></div>
             <div><div class="label">${esc(t('rate'))}</div><b>${esc(fmtRate(sp.its))}</b></div>
+            <div><div class="label">${esc(t('registered'))}</div><b>${esc(fmtNum(sp.devices))}</b></div>
           </div>`;
       body = support + `<div class="addr"><span class="muted">${esc(t('address'))}</span><code>${esc(p.address)}</code>
           <button type="button" data-copy="${esc(p.address)}">${esc(t('copy'))}</button></div>`;
@@ -354,7 +360,6 @@ function render() {
     : `<tr><td colspan="${ranked ? 5 : 3}">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
   // feste Texte aus TEXT, keine Daten
-  $('legend').innerHTML = t('legend');
   $('teams-intro').innerHTML = t('teams_intro');
   $('map-intro').innerHTML = t('map_intro');
   renderMap(map);
