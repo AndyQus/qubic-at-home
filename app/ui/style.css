@@ -144,25 +144,15 @@ main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 28p
 .spark { display: block; width: 100%; height: 28px; margin-top: 6px; }
 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 
-/* Tooltip: jedes Element mit data-tip zeigt den Text beim Darüberfahren oder per Tastatur (Fokus).
-   Gemeinsames Aussehen für ⓘ (.info) und Diagrammspalten (.pcol). */
-.info::after, .pcol::after {
-  content: attr(data-tip); position: absolute; z-index: 20; width: max-content; padding: 10px 12px; border-radius: var(--r-sm);
-  background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 400 var(--fs-sm)/1.45 var(--font); font-style: normal;
-  text-align: left; white-space: normal; box-shadow: var(--shadow); display: none; pointer-events: none; }
-/* Versteckt ohne Fläche (display: none), sonst verbreitern unsichtbare Erklärungen am Rand die Seite und es entsteht seitliches Scrollen */
-/* ⓘ: <span class="info" data-i18n-tip="schlüssel" tabindex="0" role="img" aria-label="">i</span>
-   Öffnet nach rechts unten; .tip-left öffnet nach links (für ⓘ am rechten Rand). */
-.info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%;
+/* Tooltip: jedes Element mit data-tip zeigt den Text beim Darüberfahren oder per Tastatur (Fokus). Es gibt nur dieses eine
+   Element; app.js berechnet die Position, damit der Text nie hinter der Navigation oder am Fensterrand verschwindet. */
+#tooltip { position: fixed; z-index: 50; left: 0; top: 0; width: max-content; max-width: 300px; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--raised); border: 1px solid var(--line); color: var(--text); font-size: var(--fs-sm); line-height: 1.45; box-shadow: var(--shadow); pointer-events: none; }
+/* ⓘ: <span class="info" data-i18n-tip="schlüssel" tabindex="0" role="img" aria-label="">i</span> */
+.info { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%;
   border: 1px solid var(--muted); color: var(--muted); font: italic 600 11px Georgia, serif; cursor: help; vertical-align: 1px; flex-shrink: 0; }
 .info:hover, .info:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
-.info::after { top: calc(100% + 8px); left: -8px; max-width: 300px; }
-.info:hover::after, .info:focus::after { display: block; }
 .check .info { margin-left: 6px; }
-.info.tip-left::after, .card .between > .info:last-child::after { left: auto; right: -8px; }
-/* ⓘ in Panel-Rastern sitzt rechts oben: nach links öffnen, in der ersten Spalte nach rechts */
-.tiles .info::after { left: auto; right: -8px; }
-.tiles > :first-child .info::after { left: -8px; right: auto; }
 
 /* Buttons: ein Aussehen für alle (umrandet, 36 px hoch), .danger für Löschen */
 .btn { min-height: var(--btn-h); padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--accent); background: transparent; color: var(--accent); font: 400 var(--fs-sm) var(--font); cursor: pointer; }
@@ -251,12 +241,12 @@ button.badge:focus-visible { outline: 2px solid var(--amber); outline-offset: 2p
 /* ---------- 5. Seiten ---------- */
 
 /* Navigation */
-.side { width: 220px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; font-weight: 700; font-size: 18px; }
+.side { width: 176px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); padding: 24px 10px; display: flex; flex-direction: column; gap: 6px; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 20px; font-weight: 700; font-size: 16px; }
 .nav { text-align: left; padding: 12px; border-radius: var(--r-sm); border: none; background: transparent; color: var(--muted); font: inherit; cursor: pointer; min-height: var(--touch); }
 .nav:hover { color: var(--text); } .nav.active { background: var(--raised); color: var(--text); font-weight: 600; }
 .teambox { margin-top: auto; padding: 12px; border-radius: var(--r-sm); background: var(--card); color: var(--muted); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
-.teambox strong { color: var(--text); }
+.teambox strong { color: var(--text); overflow-wrap: anywhere; }
 .langswitch { display: flex; padding: 3px; border-radius: var(--r-sm); background: var(--card); border: 1px solid var(--line); }
 .langswitch button { flex: 1; min-height: 36px; border: none; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .langswitch button:hover { color: var(--text); }
@@ -352,10 +342,6 @@ html:not([data-vizstyle="neural"]) .viz-neural, html:not([data-vizstyle="neural"
 .pcol.future .plab { opacity: .45; }
 .pval { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--text); white-space: nowrap; }
 .plab { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcol::after { bottom: calc(100% - 10px); left: 50%; transform: translateX(-50%); max-width: 240px; padding: 8px 10px; font-size: var(--fs-xs); line-height: 1.4; }
-.pcol:nth-child(-n+2)::after { left: 0; transform: none; }
-.pcol:nth-last-child(-n+2)::after { left: auto; right: 0; transform: none; }
-.pcol:hover::after, .pcol:focus-visible::after { display: block; }
 
 /* Einstellungen */
 #view-settings .tabs { flex-wrap: wrap; margin: 4px 0 18px; }
@@ -373,14 +359,13 @@ html:not([data-vizstyle="neural"]) .viz-neural, html:not([data-vizstyle="neural"
 /* ---------- Schmale Fenster (am Ende, damit sie die Regeln oben überschreiben) ---------- */
 @media (max-width: 1180px) {
   .tiles:not(.tiles-4) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tiles:not(.tiles-4) > :nth-child(3n+1) .info::after { left: -8px; right: auto; }
 }
 @media (max-width: 980px) {
   .tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tiles-4 > :nth-child(2n+1) .info::after { left: -8px; right: auto; }
   .cols, .split { grid-template-columns: 1fr; flex-direction: column; }
   .table th, .table td { padding: 8px 10px; }
   .split > aside { width: auto; }
+  .mapcard { align-self: stretch; }   /* Karte steht hier allein in der Zeile: volle Breite */
   .live-split { grid-template-columns: 1fr; }
   .viz-box { height: 220px; }
 }
@@ -388,8 +373,6 @@ html:not([data-vizstyle="neural"]) .viz-neural, html:not([data-vizstyle="neural"
   main { padding: 20px 16px; }
   .table th, .table td { padding: 8px 10px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tiles > :nth-child(3n+1) .info::after { left: auto; right: -8px; }
-  .tiles > :nth-child(2n+1) .info::after { left: -8px; right: auto; }
 }
 
 /* ---------- Weniger Bewegung ---------- */

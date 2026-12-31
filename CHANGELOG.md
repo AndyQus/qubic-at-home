@@ -6,7 +6,9 @@ All parts (desktop app, agent, server, companion app) share a single version num
 
 ## [Unreleased]
 
-- **The world map of the app shows everyone registered:** like the server web page, right away and regardless of confirmed solutions (countries only with consent, "Anonymous" symbolically at the Maldives). Until now it stayed empty while qubic.li does not provide confirmed solutions per device. Next to it you see how many devices are computing, connected and registered.
+- **The world map of the app shows everyone registered:** like the server web page, right away and regardless of confirmed solutions (countries only with consent, "Anonymous" symbolically at the Maldives). Until now it stayed empty while qubic.li does not provide confirmed solutions per device. Above it are the same key figures as at the top of the server web page, in the same order: *Epoch*, *Connected now*, *Computing now*, *Total performance*, *Registered devices*.
+- **Explanations behind ⓘ are no longer cut off:** in many places of the app their text disappeared behind the navigation on the left. It now stays fully visible on all pages.
+- **More room for the content:** the navigation of the app is narrower, and the world map uses the full width in narrow windows.
 - **0 solutions explained:** when *Your solutions* shows 0, the tile now says that qubic.li pays by work done (work points). More is behind the ⓘ and in the user guide. The counting itself is unchanged.
 - **Server web page explains its figures:** an ⓘ in every tile says what *Epoch*, *Computing now*, *Total performance*, *Registered devices* and *Connected now* mean.
 - **Projects count all supporters:** for each project the server web page now also shows devices that give it only some of their cores or the graphics card, for example with "for me and a project", with the share of performance for this project. Until now only devices set up exclusively for a project counted. For this, the app and the service additionally report to the Qubic@home server every minute which projects they support with which performance. Devices with app 0.0.6 or older count as before.

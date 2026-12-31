@@ -63,14 +63,48 @@ $('app-update-check').addEventListener('click', async () => {
 
 // ⓘ innerhalb einer Beschriftung (label) soll nur die Erklärung zeigen, nicht den Haken umschalten
 document.addEventListener('click', (e) => { if (e.target.closest?.('label .info')) e.preventDefault(); });
-// ⓘ nahe am rechten Rand öffnet nach links, damit die Erklärung nicht über das Fenster hinausragt (kein seitliches Scrollen)
-function placeTip(e) {
-  const info = e.target.closest?.('.info'); if (!info) return;
-  info.classList.toggle('tip-left', info.dataset.tipLeft === '1' || info.getBoundingClientRect().left + 320 > document.querySelector('main')?.getBoundingClientRect().right);
+// ---------- Tooltip (ein Element für alle [data-tip]) ----------
+// Bleibt innerhalb des Inhaltsbereichs (in Dialogen: des Fensters) und liegt über allem. Steht unter dem ⓘ, bei
+// Diagrammspalten (.pcol) darüber; reicht der Platz dort nicht, auf der anderen Seite.
+const tipBox = document.createElement('div'); tipBox.id = 'tooltip'; tipBox.hidden = true; tipBox.setAttribute('aria-hidden', 'true'); // Vorlesen übernimmt aria-label
+document.body.append(tipBox);
+let tipFor = null;
+let tipTimer = null;
+function placeTip() {
+  const text = tipFor?.dataset.tip;
+  const a = tipFor?.getBoundingClientRect();
+  const area = tipFor?.closest('main')?.getBoundingClientRect() ?? { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  // Element weg, ausgeblendet oder aus dem Bild gescrollt
+  if (!text || !a.width || a.bottom < area.top || a.top > area.bottom) { hideTip(); return; }
+  if (tipBox.textContent !== text) tipBox.textContent = text;
+  tipBox.hidden = false;
+  const { width, height } = tipBox.getBoundingClientRect();
+  const chart = tipFor.classList.contains('pcol');
+  const x = chart ? a.left + (a.width - width) / 2 : a.left - 8;
+  const above = a.top - height - 8;
+  const below = a.bottom + 8;
+  const y = chart ? (above >= 8 ? above : below) : (below + height <= innerHeight - 8 || above < 8 ? below : above);
+  tipBox.style.left = `${Math.max(area.left + 8, Math.min(x, area.right - width - 8))}px`;
+  tipBox.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`;
 }
-document.querySelectorAll('.info.tip-left').forEach((i) => { i.dataset.tipLeft = '1'; }); // fest nach links gesetzte bleiben so
-document.addEventListener('mouseover', placeTip);
-document.addEventListener('focusin', placeTip);
+function showTip(el) {
+  clearInterval(tipTimer);
+  tipFor = el;
+  tipTimer = setInterval(placeTip, 500); // Text oder Seite kann sich ändern, während der Tooltip offen ist
+  placeTip();
+}
+function hideTip() { clearInterval(tipTimer); tipTimer = null; tipFor = null; tipBox.hidden = true; }
+const tipTarget = (e) => e.target.closest?.('[data-tip]');
+document.addEventListener('mouseover', (e) => { const el = tipTarget(e); if (el && el !== tipFor) showTip(el); });
+document.addEventListener('mouseout', (e) => {
+  const el = tipTarget(e);
+  if (el && el === tipFor && !el.contains(e.relatedTarget) && !el.matches(':focus-visible')) hideTip();
+});
+document.addEventListener('focusin', (e) => { const el = tipTarget(e); if (el) showTip(el); });
+document.addEventListener('focusout', (e) => { if (tipTarget(e) === tipFor) hideTip(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+document.addEventListener('scroll', () => { if (tipFor) placeTip(); }, true);
+window.addEventListener('resize', () => { if (tipFor) placeTip(); });
 
 // Sprachumschalter in der Navigation: sofort umschalten und speichern
 document.querySelectorAll('.langswitch [data-lang]').forEach((b) => b.addEventListener('click', async () => {
@@ -630,8 +664,11 @@ async function loadMap() {
   try {
     const [map, net] = await Promise.all([invoke('server_get', { path: '/v1/map' }), invoke('server_get', { path: '/v1/network' })]);
     $('demo-map').hidden = !map.demo;
+    $('m-epoch').textContent = net.epoch ?? '–';
+    $('m-connected').textContent = fmtNum(map.connectedDevices);
     $('m-active').textContent = fmtNum(map.computingDevices);
-    $('m-devices').textContent = map.registeredDevices == null ? '' : t('map.devices').replace('{connected}', fmtNum(map.connectedDevices)).replace('{registered}', fmtNum(map.registeredDevices));
+    $('m-rate').textContent = map.reportedRate?.its == null ? '–' : `${fmtNum(Math.round(map.reportedRate.its))} it/s`;
+    $('m-registered').textContent = fmtNum(map.registeredDevices);
     $('m-network').textContent = fmtNum(net.activeAddresses);
     const tb = $('m-countries'); tb.replaceChildren();
     // Wie auf der Webseite: alle Angemeldeten mit freigegebenem Land, unabhängig vom Pool (ältere Server kennen nur countries).
@@ -651,7 +688,7 @@ async function loadMap() {
     drawWorldMap($('worldmap'), counts, nameOf,
       (n) => `${fmtNum(n)} ${t(n === 1 ? 'map.tip_one' : 'map.tip_other')}`);
     mapDrawn = key;
-  } catch { if (!mapDrawn) $('m-active').textContent = t('err.server'); } // sonst bleibt der letzte Stand stehen
+  } catch { if (!mapDrawn) $('m-countries').replaceChildren(row([[t('err.server')]])); } // sonst bleibt der letzte Stand stehen
 }
 
 // ---------- Teams (unter der Weltkarte) ----------

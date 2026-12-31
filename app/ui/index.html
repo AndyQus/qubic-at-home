@@ -9,7 +9,7 @@
 <body>
 <div id="app" class="layout" hidden>
   <nav class="side" aria-label="Menu">
-    <div class="brand"><img src="logo.svg" width="36" height="36" alt=""><span>Qubic@home</span></div>
+    <div class="brand"><img src="logo.svg" width="30" height="30" alt=""><span>Qubic@home</span></div>
     <button class="nav active" data-view="start" data-i18n="nav.start"></button>
     <button id="nav-neural" class="nav" data-view="neural" data-i18n="nav.neural"></button>
     <button class="nav" data-view="map" data-i18n="nav.map"></button>
@@ -86,13 +86,20 @@
     <!-- Weltkarte -->
     <section id="view-map" class="view" hidden>
       <div class="row"><h1 data-i18n="nav.map"></h1><span id="demo-map" class="badge" data-i18n="demo" hidden></span></div>
+      <!-- Kennzahlen aller Teilnehmer: gleiche Reihenfolge wie oben auf der Server-Webseite (server/public/index.html) -->
+      <div class="tiles">
+        <div class="card tile"><div class="label between"><span data-i18n="start.epoch"></span><span class="info" data-i18n-tip="tip.epoch" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-epoch">–</div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="map.connected"></span><span class="info" data-i18n-tip="map.connected_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-connected">–</div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="srv.running"></span><span class="info" data-i18n-tip="map.computing_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big accent" id="m-active">–</div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="map.total_rate"></span><span class="info" data-i18n-tip="map.total_rate_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-rate">–</div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="map.registered"></span><span class="info" data-i18n-tip="map.registered_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-registered">–</div></div>
+      </div>
       <div class="split">
         <div class="card mapcard">
           <svg id="worldmap" role="img" aria-label="Weltkarte"></svg>
           <div class="map-privacy-row"><span class="muted small" data-i18n="map.privacy_short"></span><span class="info" data-i18n-tip="map.privacy" tabindex="0" role="img" aria-label="">i</span><button class="link small push-right" data-server-tab="weltkarte" data-i18n="map.on_server"></button></div>
         </div>
         <aside class="stack">
-          <div class="card tile"><div class="label between"><span data-i18n="srv.running"></span><span class="info" data-i18n-tip="map.devices_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big accent" id="m-active">–</div><div class="muted tiny" id="m-devices"></div></div>
           <div class="card tile"><div class="label between"><span data-i18n="map.network"></span><span class="info" data-i18n-tip="map.network_note" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="m-network">–</div></div>
           <div class="card tile"><div class="label" data-i18n="map.countries"></div><table class="table compact"><tbody id="m-countries"></tbody></table></div>
         </aside>
@@ -464,7 +471,7 @@
         <label><span data-i18n="add.sudo"></span><input id="add-sudo" type="password" autocomplete="off"></label>
       </div>
       <p id="add-error1" class="alert" hidden></p>
-      <div class="between"><button class="btn" data-add-step="0" data-i18n="btn.back"></button><span class="info tip-left push-right" data-i18n-tip="add.not_saved" tabindex="0" role="img" aria-label="">i</span><button id="add-connect" class="btn" data-i18n="add.connect"></button></div>
+      <div class="between"><button class="btn" data-add-step="0" data-i18n="btn.back"></button><span class="info push-right" data-i18n-tip="add.not_saved" tabindex="0" role="img" aria-label="">i</span><button id="add-connect" class="btn" data-i18n="add.connect"></button></div>
     </div>
     <div class="add-step" data-step="2" hidden>
       <h1 data-i18n="add.hostkey_title"></h1>

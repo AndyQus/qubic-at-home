@@ -83,9 +83,9 @@ Längere Erklärungen stehen nicht sichtbar auf der Seite, sondern hinter einem 
 ```
 
 - `applyI18n()` setzt Text und `aria-label` aus `data-i18n-tip`, auch beim Sprachwechsel. Text aus JavaScript: `el.dataset.tip = …` und `aria-label` setzen.
-- Öffnet nach rechts unten. Am rechten Rand `class="info tip-left"`; in `.tiles` und als letztes Element in `.card .between` geschieht das von selbst.
+- Die Position berechnet `placeTip()` in `app.js`: unter dem ⓘ, bei wenig Platz darüber, immer innerhalb des Inhaltsbereichs (in Dialogen: des Fensters). Keine eigenen Regeln je Seite nötig.
 - In einer Beschriftung mit Haken (`label.check`) schaltet ein Klick auf ⓘ den Haken nicht um (`app.js`).
-- Andere Elemente mit Tooltip (z. B. Diagrammspalten) nutzen dasselbe Aussehen über `::after` mit `data-tip`, siehe `.pcol`.
+- Es gibt nur ein Tooltip-Element (`#tooltip`) für alles mit `data-tip`, auch für andere Elemente wie Diagrammspalten (`.pcol`, Tooltip darüber).
 
 ### Weitere Bausteine
 

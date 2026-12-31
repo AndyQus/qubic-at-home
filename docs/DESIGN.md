@@ -83,9 +83,9 @@ Longer explanations are not shown visibly on the page but behind a ⓘ. Only war
 ```
 
 - `applyI18n()` sets text and `aria-label` from `data-i18n-tip`, also on language change. Text from JavaScript: set `el.dataset.tip = …` and `aria-label`.
-- Opens to the bottom right. At the right edge `class="info tip-left"`; inside `.tiles` and as the last element in `.card .between` this happens automatically.
+- `placeTip()` in `app.js` computes the position: below the ⓘ, above it when space is short, always inside the content area (in dialogs: the window). No rules per page needed.
 - In a checkbox label (`label.check`) a click on ⓘ does not toggle the checkbox (`app.js`).
-- Other elements with a tooltip (e.g. chart columns) use the same appearance via `::after` with `data-tip`, see `.pcol`.
+- There is only one tooltip element (`#tooltip`) for everything with `data-tip`, including other elements such as chart columns (`.pcol`, tooltip above).
 
 ### More building blocks
 
