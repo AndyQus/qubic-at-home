@@ -8,6 +8,7 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 - **Weltkarte der App zeigt alle Angemeldeten:** wie die Server-Webseite, sofort und unabhängig von bestätigten Lösungen (Länder nur mit Zustimmung, „Anonymous“ symbolisch bei den Malediven). Bisher blieb sie leer, solange qubic.li keine bestätigten Lösungen je Gerät liefert. Daneben steht, wie viele Geräte gerade rechnen, verbunden und angemeldet sind.
 - **0 Lösungen verständlich erklärt:** Steht bei *Deine Lösungen* 0, sagt die Kachel jetzt dazu, dass qubic.li nach geleisteter Arbeit (Work Points) zahlt. Mehr dazu steht hinter dem ⓘ und im Benutzerhandbuch. Die Zählung selbst ist unverändert.
+- **Server-Webseite erklärt ihre Kennzahlen:** Hinter einem ⓘ in jeder Kachel steht, was *Epoche*, *Rechnen gerade*, *Gesamtleistung*, *Angemeldete Geräte* und *Gerade verbunden* bedeuten.
 - **Projekte zählen alle Unterstützer:** Die Server-Webseite zeigt bei jedem Projekt jetzt auch Geräte, die ihm nur einen Teil der Kerne oder die Grafikkarte geben, zum Beispiel bei „für mich und ein Projekt“, und zwar mit dem Leistungsanteil für dieses Projekt. Bisher zählte nur, wer ausschließlich für ein Projekt eingerichtet war. Dafür melden die App und der Dienst dem Qubic@home-Server jede Minute zusätzlich, welche Projekte sie mit welcher Leistung unterstützen. Geräte mit App 0.0.6 oder älter zählen weiter wie bisher.
 
 ## [0.0.6] – 2026-12-30

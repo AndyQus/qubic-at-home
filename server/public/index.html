@@ -16,6 +16,15 @@
   .card { background: #161D29; border: 1px solid #243044; border-radius: 12px; padding: 14px 16px; }
   .label { font-size: 13px; color: #9FB3C8; }
   .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  /* Kennzahl mit ⓘ rechts oben wie in der App. Die Erklärung ist so breit wie die Kachel und hängt darunter,
+     ragt also auch auf dem Handy nicht über den Rand. */
+  .tile { position: relative; }
+  .tile .label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .info { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #9FB3C8; color: #9FB3C8; font: italic 600 11px Georgia, serif; cursor: help; }
+  .info:hover, .info:focus { color: #3DDC97; border-color: #3DDC97; outline: none; }
+  .info:focus-visible { outline: 2px solid #3DDC97; outline-offset: 2px; }
+  .info::after { content: attr(data-tip); display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: -1px; right: -1px; padding: 10px 12px; border-radius: 8px; background: #1F2A3D; border: 1px solid #4A6285; color: #E6EDF5; font: 400 13px/1.45 Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); pointer-events: none; }
+  .info:hover::after, .info:focus::after { display: block; }
   table { width: 100%; border-collapse: collapse; background: #161D29; border-radius: 12px; overflow: hidden; }
   th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #243044; font-size: 14px; }
   th { color: #9FB3C8; font-weight: 500; }
@@ -129,11 +138,11 @@
   </div>
   <p><span data-i18n="running"></span> <span id="version" class="muted"></span> <span id="demo"></span> <span id="miner" class="muted"></span></p>
   <div class="grid">
-    <div class="card"><div class="label" data-i18n="epoch"></div><div class="value num" id="epoch">–</div></div>
-    <div class="card"><div class="label" data-i18n="computing"></div><div class="value num" id="computing">–</div></div>
-    <div class="card"><div class="label" data-i18n="total_rate"></div><div class="value num" id="total-rate">–</div></div>
-    <div class="card"><div class="label" data-i18n="registered"></div><div class="value num" id="registered">–</div></div>
-    <div class="card"><div class="label" data-i18n="connected"></div><div class="value num" id="connected">–</div></div>
+    <div class="card tile"><div class="label"><span data-i18n="epoch"></span><span class="info" data-i18n-tip="tip_epoch" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="epoch">–</div></div>
+    <div class="card tile"><div class="label"><span data-i18n="connected"></span><span class="info" data-i18n-tip="tip_connected" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="connected">–</div></div>
+    <div class="card tile"><div class="label"><span data-i18n="computing"></span><span class="info" data-i18n-tip="tip_computing" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="computing">–</div></div>
+    <div class="card tile"><div class="label"><span data-i18n="total_rate"></span><span class="info" data-i18n-tip="tip_total_rate" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="total-rate">–</div></div>
+    <div class="card tile"><div class="label"><span data-i18n="registered"></span><span class="info" data-i18n-tip="tip_registered" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="registered">–</div></div>
   </div>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" data-tab="teams" data-i18n="teams"></button>
@@ -173,6 +182,11 @@
 const TEXT = {
   de: { title: 'Qubic@home – Server', running: 'Server läuft.', version: 'Version', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
         registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', computing: 'Rechnen gerade', rank: 'Platz', team: 'Team',
+        tip_epoch: 'Das Qubic-Netzwerk zählt die Zeit in Epochen. Eine Epoche dauert eine Woche, von Mittwoch 12:00 UTC bis zum nächsten Mittwoch. qubic.li rechnet die Belohnungen je Epoche ab.',
+        tip_computing: 'Geräte, die in den letzten 5 Minuten wirklich gerechnet haben. Pausierte oder wartende Geräte zählen nicht mit. „–“: Es sind nur ältere Apps verbunden, die das nicht melden (vor 0.0.5).',
+        tip_total_rate: 'Aktuelle Leistung aller Geräte zusammen, Prozessor und Grafikkarte. it/s heißt Iterationen pro Sekunde, also Rechenschritte pro Sekunde. Nach dem Start dauert es meist 20 bis 25 Minuten, bis ein Gerät seinen ersten Messwert liefert.',
+        tip_registered: 'Alle Anmeldungen seit Beginn, auch von Geräten, die gerade aus sind oder die App nicht mehr nutzen. Die Zahl sinkt nie. Wer den Empfänger wechselt oder die App neu einrichtet, kann mehrfach zählen.',
+        tip_connected: 'Geräte, auf denen die App läuft und die sich in den letzten 15 Minuten beim Server gemeldet haben. Sie müssen nicht rechnen, sie können auch pausieren oder auf Arbeit warten.',
         teams: 'Teams', teams_intro: '<b>So erscheint dein Team hier:</b> Öffne in der App die <b>Einstellungen</b> und dort den Reiter mit <b>Team und Karte</b>, wähle bei <b>Team</b> ein vorhandenes aus oder <b>Eigenes Team anlegen …</b> und klicke auf <b>Speichern</b>. Solange du kein Team eingetragen hast, zählst du zur Gruppe „Anonymous“.',
         rate_note: 'Leistung: aktuelle Summe des Teams, gemeldet von den Apps ab Version 0.0.5. Namen von Personen speichert und zeigt der Server nicht. Rechnet in einem Team nur eine Person, ist die Summe ihre Leistung.',
         members: 'Mitglieder', solutions_epoch: 'Bestätigte Lösungen (Epoche)', no_teams: 'Noch keine Teams',
@@ -197,6 +211,11 @@ const TEXT = {
         disc_label: 'Haftungsausschluss:', disc_text: 'Qubic@home ist eine Beta-Version und ein unabhängiges Community-Projekt, kein offizielles Produkt von Qubic oder qubic.li. Netzwerkdaten stammen von rpc.qubic.org, Kurse und die aktuelle Aufgabe des Netzwerks von report.qubic.tools, die Umrechnung in Euro von der Europäischen Zentralbank, neue Miner-Versionen von GitHub, die Ländergrenzen der Karte von Natural Earth. Keine Gewähr für Vollständigkeit, Richtigkeit oder Verfügbarkeit der Daten. Keine Finanz- oder Steuerberatung.' },
   en: { title: 'Qubic@home – Server', running: 'Server is running.', version: 'Version', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
         registered: 'Registered devices', connected: 'Connected now', computing: 'Computing now', rank: 'Rank', team: 'Team',
+        tip_epoch: 'The Qubic network counts time in epochs. An epoch lasts one week, from Wednesday 12:00 UTC to the next Wednesday. qubic.li settles rewards per epoch.',
+        tip_computing: 'Devices that were really computing in the last 5 minutes. Paused or waiting devices are not counted. "–": only older apps are connected, which do not report this (before 0.0.5).',
+        tip_total_rate: 'Current performance of all devices together, processor and graphics card. it/s means iterations per second, i.e. computing steps per second. After a start it usually takes 20 to 25 minutes until a device delivers its first reading.',
+        tip_registered: 'All registrations since the beginning, including devices that are switched off or no longer use the app. The number never goes down. Anyone who changes the recipient or sets up the app again may be counted more than once.',
+        tip_connected: 'Devices on which the app is running and that contacted the server in the last 15 minutes. They are not necessarily computing; they may also be paused or waiting for work.',
         teams: 'Teams', teams_intro: '<b>How to get your team listed here:</b> In the app, open <b>Settings</b> and there the tab with <b>team and map</b>, pick an existing one under <b>Team</b> or choose <b>Create your own team …</b>, then click <b>Save</b>. As long as you have not entered a team, you count towards the group "Anonymous".',
         rate_note: 'Performance: current total of the team, reported by the apps from version 0.0.5 on. The server neither stores nor shows names of people. If only one person in a team is computing, the total is their performance.',
         members: 'Members', solutions_epoch: 'Confirmed solutions (epoch)', no_teams: 'No teams yet',
@@ -299,6 +318,7 @@ function render() {
   document.documentElement.lang = lang;
   document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-tip]').forEach((el) => { el.dataset.tip = t(el.dataset.i18nTip); el.setAttribute('aria-label', el.dataset.tip); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   const { net = {}, map = {}, ov = null, tm = {}, ms = {}, hl = {} } = last || {};
   $('version').textContent = hl.version ? `${t('version')} ${hl.version}` : '';
