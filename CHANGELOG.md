@@ -7,6 +7,7 @@ All parts (desktop app, agent, server, companion app) share a single version num
 ## [Unreleased]
 
 - **The world map of the app shows everyone registered:** like the server web page, right away and regardless of confirmed solutions (countries only with consent, "Anonymous" symbolically at the Maldives). Until now it stayed empty while qubic.li does not provide confirmed solutions per device. Next to it you see how many devices are computing, connected and registered.
+- **0 solutions explained:** when *Your solutions* shows 0, the tile now says that qubic.li pays by work done (work points). More is behind the ⓘ and in the user guide. The counting itself is unchanged.
 
 ## [0.0.6] – 2026-12-30
 

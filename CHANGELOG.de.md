@@ -7,6 +7,7 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 ## [Unreleased]
 
 - **Weltkarte der App zeigt alle Angemeldeten:** wie die Server-Webseite, sofort und unabhängig von bestätigten Lösungen (Länder nur mit Zustimmung, „Anonymous“ symbolisch bei den Malediven). Bisher blieb sie leer, solange qubic.li keine bestätigten Lösungen je Gerät liefert. Daneben steht, wie viele Geräte gerade rechnen, verbunden und angemeldet sind.
+- **0 Lösungen verständlich erklärt:** Steht bei *Deine Lösungen* 0, sagt die Kachel jetzt dazu, dass qubic.li nach geleisteter Arbeit (Work Points) zahlt. Mehr dazu steht hinter dem ⓘ und im Benutzerhandbuch. Die Zählung selbst ist unverändert.
 
 ## [0.0.6] – 2026-12-30
 

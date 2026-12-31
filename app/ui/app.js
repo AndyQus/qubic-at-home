@@ -182,7 +182,7 @@ function renderStatus(st) {
   // Gleiche Zahl wie im Vergleich mit dem Netzwerk (Kacheln der Aufgabe des Netzwerks)
   const own = ownTally(networkEpoch());
   $('v-sols').textContent = fmtNum(own.solutions);
-  $('v-sols-note').textContent = `${own.rejected ? `${t('start.sols_rejected')} ${fmtNum(own.rejected)} · ` : ''}${t('start.sols_note')}`;
+  $('v-sols-note').textContent = `${own.rejected ? `${t('start.sols_rejected')} ${fmtNum(own.rejected)} · ` : ''}${t('start.sols_note')}${own.solutions === 0 ? `\n${t('start.sols_zero')}` : ''}`;
   renderTask();
   renderPauseButtons();
   renderPartsNow(st);
