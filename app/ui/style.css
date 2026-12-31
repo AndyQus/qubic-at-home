@@ -183,6 +183,8 @@ main { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 28p
 
 /* Status: Pille, Punkt, Badge */
 .pill { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--line); }
+/* Zustand auf der Startseite: im schmalen Fenster bricht der Text um, die Pause-Knöpfe bleiben daneben */
+#view-start .pill { flex: 1 1 0; min-width: 320px; max-width: max-content; row-gap: 2px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); }
 .dot.on { background: var(--accent); animation: pulse 1.6s ease-in-out infinite alternate; }
 .badge { font-size: var(--fs-xs); color: var(--amber); border: 1px solid var(--amber-line); padding: 4px 10px; border-radius: var(--r-pill); }

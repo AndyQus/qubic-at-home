@@ -28,7 +28,7 @@
     <!-- Start -->
     <section id="view-start" class="view">
       <div class="row">
-        <div class="pill"><span id="dot" class="dot"></span><strong id="status-text"></strong><span id="status-detail" class="muted"></span></div>
+        <div class="pill"><span id="dot" class="dot"></span><strong id="status-text"></strong><span id="status-detail" class="muted"></span><span id="today" class="between tight muted" hidden><span id="v-today"></span><span class="info" data-i18n-tip="tip.today" tabindex="0" role="img" aria-label="">i</span></span></div>
         <button id="start-update" type="button" class="badge" data-i18n-title="update.show_info" hidden></button>
         <button id="start-miner-update" type="button" class="badge" data-i18n-title="update.show_info" hidden></button>
         <span id="demo-badge" class="badge" data-i18n="demo" hidden></span>
@@ -38,7 +38,7 @@
       <div id="error" class="alert" hidden></div>
       <div id="miner-note" class="card warn miner-note" hidden></div>
       <div class="tiles">
-        <div class="card tile"><div class="label between"><span data-i18n="start.cores"></span><span class="info" data-i18n-tip="tip.today" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="v-cores">–</div><div class="muted tiny" id="v-power"></div><div class="muted tiny" id="v-today"></div></div>
+        <div class="card tile"><div class="label between"><span data-i18n="start.cores"></span><span class="info" data-i18n-tip="tip.power" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="v-cores">–</div><div class="muted tiny" id="v-power"></div></div>
         <div class="card tile"><div class="label"><span data-i18n="start.rate"></span></div>
           <div class="valrow"><div class="big" id="v-rate">–</div><svg id="rate-spark" class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><polyline points=""/></svg></div><div class="muted tiny" id="v-rate-note"></div></div>
         <div class="card tile"><div class="label between"><span data-i18n="start.sols"></span><span class="info" data-i18n-tip="tip.sols" tabindex="0" role="img" aria-label="">i</span></div><div class="big" id="v-sols">–</div><div class="muted tiny" id="v-sols-note"></div></div>

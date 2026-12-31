@@ -208,15 +208,19 @@ function renderStatus(st) {
   $('status-detail').textContent = s.enabled ? statusParts(st, s).join(' · ') : '';
   $('v-cores').textContent = st.threads ? st.threads : '0';
   $('v-power').textContent = powerText(st);
-  $('v-today').textContent = todayText(st.today);
+  // Oben neben dem Zustand, nicht in der Kachel „Kerne“: So bleiben die Kacheln flach
+  const today = todayText(st.today);
+  $('today').hidden = !today;
+  $('v-today').textContent = today;
   $('v-rate').textContent = st.rate != null ? `${fmtNum(Math.round(st.rate))} it/s` : '–';
   // Rechnet die Grafikkarte, steht unter der Gesamtleistung, was von wem kommt
-  $('v-rate-note').textContent = st.gpu ? `${t('start.cores_short')} ${st.threads && st.cpu_rate == null ? '–' : fmtNum(Math.round(st.cpu_rate || 0))} · ${t('start.gpu')} ${fmtNum(Math.round(st.gpu_rate || 0))} it/s` : '';
+  $('v-rate-note').textContent = st.gpu ? `CPU ${st.threads && st.cpu_rate == null ? '–' : fmtNum(Math.round(st.cpu_rate || 0))} · GPU ${fmtNum(Math.round(st.gpu_rate || 0))} it/s` : '';
   renderSpark();
   // Gleiche Zahl wie im Vergleich mit dem Netzwerk (Kacheln der Aufgabe des Netzwerks)
   const own = ownTally(networkEpoch());
   $('v-sols').textContent = fmtNum(own.solutions);
-  $('v-sols-note').textContent = `${own.rejected ? `${t('start.sols_rejected')} ${fmtNum(own.rejected)} · ` : ''}${t('start.sols_note')}${own.solutions === 0 ? `\n${t('start.sols_zero')}` : ''}`;
+  // Immer nur eine Zeile, sonst wird die ganze Kachelreihe höher; den Rest erklärt der ⓘ
+  $('v-sols-note').textContent = own.rejected ? `${t('start.sols_rejected')} ${fmtNum(own.rejected)}` : t(own.solutions === 0 ? 'start.sols_zero' : 'start.sols_note');
   renderTask();
   renderPauseButtons();
   renderPartsNow(st);
@@ -566,20 +570,26 @@ function taskTile(key) {
   const label = document.createElement('span');
   const info = document.createElement('span'); info.className = 'info'; info.tabIndex = 0; info.setAttribute('role', 'img'); info.textContent = 'i';
   head.append(label, ' ', info);
+  const line = document.createElement('div'); // Wert, bei Bedarf mit Zusatz daneben (.valrow)
   const value = document.createElement('div'); value.className = 'big';
+  const side = document.createElement('span'); side.className = 'muted tiny';
+  line.append(value, side);
   const sub = document.createElement('div'); sub.className = 'muted tiny';
-  el.append(head, value, sub);
-  tile = { el, label, info, value, sub };
+  el.append(head, line, sub);
+  tile = { el, label, info, line, value, side, sub };
   state.taskTiles.set(key, tile);
   return tile;
 }
 
 // Füllt eine Kachel. Texte nie als HTML einsetzen (kommen teils vom Server).
-function fillTile(key, { label, value, valueClass = '', sub = '', tip = '' }) {
+function fillTile(key, { label, value, valueClass = '', side = '', sub = '', tip = '' }) {
   const tile = taskTile(key);
   tile.label.textContent = label;
   tile.value.textContent = value ?? '–';
   tile.value.className = `big${valueClass ? ` ${valueClass}` : ''}`;
+  tile.line.className = side ? 'valrow' : '';
+  tile.side.textContent = side;
+  tile.side.hidden = !side;
   tile.sub.textContent = sub;
   tile.sub.hidden = !sub;
   tile.info.hidden = !tip;
@@ -601,16 +611,23 @@ function renderTask() {
   const order = [];
   // Tipp der Kolonie: jetzt und als Nächstes in einer Kachel
   const c = task.colonyCall;
-  const hhmm = (s) => new Date(s * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  const hourText = (x) => (x?.startsAt ? `${hhmm(x.startsAt)}–${hhmm(x.startsAt + 3600)}` : '');
+  // Kurz: „18–19 Uhr“, „6–7 PM“; Minuten nur in Zeitzonen, in denen die Stunde nicht zur vollen Stunde beginnt
+  const hourText = (x) => {
+    if (!x?.startsAt) return '';
+    const from = new Date(x.startsAt * 1000);
+    const fmt = (d) => d.toLocaleTimeString(locale, from.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
+    const [a, b] = [fmt(from), fmt(new Date((x.startsAt + 3600) * 1000))];
+    const unit = b.match(/\s(Uhr|AM|PM)$/)?.[0];
+    return `${unit && a.endsWith(unit) ? a.slice(0, -unit.length) : a}–${b}`;
+  };
   if (c?.running?.direction || c?.next?.direction) {
     const now = c.running?.direction ? c.running : null;
     const next = c.next?.direction ? c.next : null;
     const main = now ?? next;
-    const sub = [now ? hourText(now) : hourText(next), now && next ? `${t('task.next')} ${hourText(next)}: ${t(`task.${next.direction}`)}` : ''].filter(Boolean).join('\n');
+    const sub = now && next ? `${t('task.next')} ${hourText(next)}: ${t(`task.${next.direction}`)}` : '';
     order.push(fillTile('call', {
       label: t(now ? 'task.now' : 'task.next_only'),
-      value: t(`task.${main.direction}`), valueClass: `dir ${main.direction}`, sub, tip: t('tip.call'),
+      value: t(`task.${main.direction}`), valueClass: `dir ${main.direction}`, side: hourText(main), sub, tip: t('tip.call'),
     }));
   }
   // Regeln der Aufgabe (vom Server)
@@ -629,10 +646,10 @@ function renderTask() {
   const netSol = stale ? null : net.solutions;
   const netHour = stale || net.perMinute == null ? null : Math.round(net.perMinute * 60);
   const ownHour = own.seconds >= 3600 ? own.solutions / (own.seconds / 3600) : null;
-  // Deine Lösungen stehen schon oben in der ersten Zeile: hier das Netzwerk groß, dein PC und dein Anteil klein darunter
+  // Deine Lösungen stehen schon oben in der ersten Zeile: hier das Netzwerk groß, dein Anteil in einer Zeile darunter
   const share = stale || !own.solutions || !(netSol > 0) ? null : `1\u00A0:\u00A0${fmtNum(Math.max(1, Math.round(netSol / own.solutions)))}`;
   const solsSub = stale ? t('cmp.wait_network')
-    : `${t('cmp.pc')}: ${fmtNum(own.solutions)}${share ? `\n${t('cmp.share_label')} ${share}` : ''}`;
+    : share ? `${t('cmp.share_label')}: ${share}` : `${t('cmp.pc')}: ${fmtNum(own.solutions)}`;
   order.push(fillTile('sols', { label: t('cmp.net_solutions'), value: fmtNum(netSol), sub: solsSub, tip: t('tip.sols') }));
   order.push(fillTile('hour', {
     label: t('cmp.per_hour'),
