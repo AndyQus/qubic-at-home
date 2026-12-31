@@ -257,10 +257,10 @@ mod tests {
         assert_eq!(me["team"], "Team Test");
         let me2 = api.signed(&base, "GET", "/v1/me", None, &key, &d.device_id).await.unwrap();
         assert_eq!(me2["team"], "Team Test");
-        let rate = api.signed(&base, "PUT", "/v1/me/rate", Some(&serde_json::json!({ "its": 21.5 })), &key, &d.device_id).await.unwrap();
+        let rate = api.signed(&base, "PUT", "/v1/me/rate", Some(&serde_json::json!({ "its": 21.5, "computing": true, "projects": [{ "id": "core-dev", "its": 9.5, "computing": true }] })), &key, &d.device_id).await.unwrap();
         assert_eq!(rate["ok"], true);
         // Gleichzeitige Anfragen dürfen sich nicht überholen (sonst „Anfrage wurde schon verwendet“)
-        let idle = serde_json::json!({ "its": 0.0 });
+        let idle = serde_json::json!({ "its": 4.0, "computing": false, "projects": [{ "id": "core-dev", "its": 1.5, "computing": false }] });
         let (a, b) = tokio::join!(
             api.signed(&base, "GET", "/v1/me", None, &key, &d.device_id),
             api.signed(&base, "PUT", "/v1/me/rate", Some(&idle), &key, &d.device_id)

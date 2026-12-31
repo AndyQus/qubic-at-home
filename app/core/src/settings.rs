@@ -298,6 +298,19 @@ impl Settings {
         self.gpu_target.clone().or_else(|| self.primary())
     }
 
+    /// Alle Projekte, denen dieser PC Kerne oder die (eingeschaltete) Grafikkarte gibt, ohne mich selbst und den
+    /// Entwickler. Der gewählte Empfänger steht vorn, keins ist doppelt.
+    pub fn supported_projects(&self) -> Vec<String> {
+        let gpu = if self.gpu { self.gpu_recipient() } else { None };
+        let mut out: Vec<String> = Vec::new();
+        for id in self.primary().into_iter().chain(self.alloc.iter().map(|a| a.target.clone())).chain(gpu) {
+            if id != "self" && id != split::DEV_KEY && !out.contains(&id) {
+                out.push(id);
+            }
+        }
+        out
+    }
+
     /// Der beim Einrichten gewählte Empfänger ("self" oder Projekt-ID)
     pub fn primary(&self) -> Option<String> {
         match self.mode {

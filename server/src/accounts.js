@@ -56,14 +56,38 @@ export function registerDevice(db, body, projects) {
 // Sie dient nur der Anzeige (Summen) und zählt nie für die Rangliste. Die Obergrenze hält Unsinn aus der Summe.
 // `computing`: Ein Miner rechnet, auch wenn der qli-Client noch keinen Messwert hat (bei den Kernen bis zu 25 Minuten nach
 // dem Start). Apps bis 0.0.5 senden es nicht, dann gilt eine Leistung über 0 als „rechnet“.
+// `projects`: alle Projekte, denen das Gerät Kerne oder die Grafikkarte gibt, je mit ihrem Anteil, auch wenn es gerade
+// pausiert. Die Liste ersetzt die vorige. Apps bis 0.0.6 senden sie nicht, dann gilt das Projekt aus der Anmeldung.
 export const MAX_RATE = 1_000_000;
-export function reportRate(db, deviceId, body) {
-  const its = body?.its;
+export const MAX_PROJECTS = 8; // die App erlaubt höchstens 4 (gewählter Empfänger, 2 weitere, Grafikkarte)
+function checkRate(r) {
+  const its = r?.its;
   if (typeof its !== 'number' || !Number.isFinite(its) || its < 0 || its > MAX_RATE) throw new HttpError(400, 'Ungültige Leistung');
-  const computing = body.computing ?? its > 0;
+  const computing = r.computing ?? its > 0;
   if (typeof computing !== 'boolean') throw new HttpError(400, 'Ungültige Leistung');
+  return { its, computing: computing ? 1 : 0 };
+}
+export function reportRate(db, deviceId, body) {
+  const { its, computing } = checkRate(body);
+  // Unbekannte IDs (z. B. ein entferntes Projekt) sind kein Fehler, sonst ginge die ganze Meldung verloren;
+  // die Webseite zeigt nur Projekte der signierten Liste.
+  const list = body.projects;
+  if (list !== undefined && (!Array.isArray(list) || list.length > MAX_PROJECTS)) throw new HttpError(400, 'Ungültige Projektliste');
+  const projects = (list ?? []).map((p) => {
+    if (typeof p?.id !== 'string' || !p.id || p.id.length > 64) throw new HttpError(400, 'Ungültige Projektliste');
+    return { id: p.id, ...checkRate(p) };
+  });
+  const ids = projects.map((p) => p.id);
+  if (new Set(ids).size !== ids.length) throw new HttpError(400, 'Ungültige Projektliste');
   const t = now();
-  db.prepare('UPDATE devices SET rate_its = ?, rate_at = ?, busy_at = CASE WHEN ? THEN ? ELSE busy_at END WHERE device_id = ?').run(its, t, computing ? 1 : 0, t, deviceId);
+  transaction(db, () => {
+    db.prepare('UPDATE devices SET rate_its = ?, rate_at = ?, busy_at = CASE WHEN ? THEN ? ELSE busy_at END, reports_projects = ? WHERE device_id = ?')
+      .run(its, t, computing, t, list ? 1 : 0, deviceId);
+    db.prepare(`DELETE FROM device_projects WHERE device_id = ? AND project_id NOT IN (${ids.map(() => '?').join(',')})`).run(deviceId, ...ids);
+    const put = db.prepare(`INSERT INTO device_projects (device_id, project_id, its, busy_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(device_id, project_id) DO UPDATE SET its = excluded.its, busy_at = COALESCE(excluded.busy_at, busy_at)`);
+    for (const p of projects) put.run(deviceId, p.id, p.its, p.computing ? t : null);
+  });
   return { ok: true };
 }
 

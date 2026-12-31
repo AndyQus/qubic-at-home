@@ -1108,19 +1108,31 @@ pub async fn control_loop(core: std::sync::Arc<Core>, on_status: impl Fn(&Status
 
 /// Meldung für den Server: Leistung von Kernen und Grafikkarte zusammen in it/s (0, solange nichts rechnet oder noch
 /// kein Messwert da ist) und ob ein Miner rechnet. So zählt der PC auf der Webseite schon vor dem ersten Messwert mit.
-fn rate_report(st: &Status) -> Value {
-    let its = if st.running { st.rate.filter(|r| r.is_finite() && *r >= 0.0).unwrap_or(0.0) } else { 0.0 };
-    let computing = st.running && st.parts.iter().any(|p| p.state.as_deref() == Some("working"));
-    json!({ "its": (its * 10.0).round() / 10.0, "computing": computing })
+/// `projects`: alle gewählten Projekte (auch pausiert), je mit ihrem Anteil. Der Anteil für mich selbst und für den
+/// Entwickler wird nicht aufgeschlüsselt.
+fn rate_report(st: &Status, s: &Settings) -> Value {
+    let round = |r: Option<f64>| (r.filter(|r| st.running && r.is_finite() && *r >= 0.0).unwrap_or(0.0) * 10.0).round() / 10.0;
+    let working = |p: &PartStatus| st.running && p.state.as_deref() == Some("working");
+    let projects: Vec<Value> = s
+        .supported_projects()
+        .iter()
+        .map(|id| {
+            let parts = || st.parts.iter().filter(|p| p.target == *id);
+            let its = parts().filter_map(|p| p.rate).filter(|r| r.is_finite() && *r >= 0.0).sum();
+            json!({ "id": id, "its": round(Some(its)), "computing": parts().any(working) })
+        })
+        .collect();
+    json!({ "its": round(st.rate), "computing": st.parts.iter().any(working), "projects": projects })
 }
 
-/// Leistungs-Takt: meldet dem Qubic@home-Server jede Minute die aktuelle Leistung dieses Geräts, für die Gesamtleistung
-/// auf der Webseite. Sonst wird nichts übertragen. Ältere Server kennen den Pfad nicht; Fehler bleiben ohne Folgen.
+/// Leistungs-Takt: meldet dem Qubic@home-Server jede Minute die aktuelle Leistung dieses Geräts und die unterstützten
+/// Projekte, für die Summen auf der Webseite. Sonst wird nichts übertragen. Ältere Server kennen den Pfad nicht; Fehler bleiben ohne Folgen.
 pub async fn rate_loop(core: std::sync::Arc<Core>) {
     loop {
         tokio::time::sleep(Duration::from_secs(60)).await;
         if core.device().is_some() {
-            let body = rate_report(&core.status.lock().unwrap());
+            let settings = core.settings();
+            let body = rate_report(&core.status.lock().unwrap(), &settings);
             let _ = core.signed("PUT", "/v1/me/rate", Some(&body)).await;
         }
     }
@@ -1410,6 +1422,8 @@ mod tests {
 
     #[test]
     fn rate_report_is_zero_unless_computing() {
+        let s = Settings::default();
+        let rate_report = |st: &Status| super::rate_report(st, &s);
         let st = |running, rate| Status { running, rate, ..Default::default() };
         assert_eq!(rate_report(&st(true, Some(21.46)))["its"], 21.5);
         assert_eq!(rate_report(&st(true, None))["its"], 0.0);
@@ -1420,10 +1434,42 @@ mod tests {
             parts: states.iter().map(|s| PartStatus { state: Some(s.to_string()), ..Default::default() }).collect(),
             ..st(running, rate)
         };
-        assert_eq!(rate_report(&with(true, None, &["waiting", "working"])), json!({ "its": 0.0, "computing": true }));
-        assert_eq!(rate_report(&with(true, Some(3.0), &["waiting"])), json!({ "its": 3.0, "computing": false }), "alter Messwert, CPU ruht");
+        assert_eq!(rate_report(&with(true, None, &["waiting", "working"])), json!({ "its": 0.0, "computing": true, "projects": [] }));
+        assert_eq!(rate_report(&with(true, Some(3.0), &["waiting"])), json!({ "its": 3.0, "computing": false, "projects": [] }), "alter Messwert, CPU ruht");
         assert_eq!(rate_report(&with(false, None, &["working"]))["computing"], false);
         assert_eq!(rate_report(&st(true, None))["computing"], false, "gerade gestartet");
+    }
+
+    #[test]
+    fn rate_report_lists_every_supported_project() {
+        let part = |target: &str, gpu, rate, state: &str| PartStatus { target: target.into(), gpu, rate, state: Some(state.into()), ..Default::default() };
+        let share = |target: &str| split::CoreShare { target: target.into(), cores: 1 };
+        let mut s = Settings { mode: Mode::SelfPayout, address: Some("A".repeat(60)), alloc: vec![share("p1"), share("p2")], ..Default::default() };
+        let mut st = Status {
+            running: true,
+            rate: Some(60.0),
+            parts: vec![part("self", false, Some(20.0), "working"), part("p1", false, Some(10.04), "working"), part("p2", false, None, "waiting"), part("developer", false, Some(5.0), "working"), part("p1", true, Some(25.0), "waiting")],
+            ..Default::default()
+        };
+        // Kerne und Grafikkarte zusammen; ich selbst und der Entwickler stehen nicht einzeln darin
+        assert_eq!(
+            rate_report(&st, &s)["projects"],
+            json!([{ "id": "p1", "its": 35.0, "computing": true }, { "id": "p2", "its": 0.0, "computing": false }])
+        );
+        // Angehalten: die Projekte bleiben gewählt, leisten aber nichts
+        st.running = false;
+        assert_eq!(rate_report(&st, &s)["projects"][0], json!({ "id": "p1", "its": 0.0, "computing": false }));
+        // Grafikkarte nur, wenn sie eingeschaltet ist; keins doppelt
+        s.alloc.pop();
+        s.gpu_target = Some("p3".into());
+        assert_eq!(s.supported_projects(), ["p1"]);
+        s.gpu = true;
+        assert_eq!(s.supported_projects(), ["p1", "p3"]);
+        s.gpu_target = Some("p1".into());
+        assert_eq!(s.supported_projects(), ["p1"]);
+        // Für ein Projekt und zum Teil für mich
+        let s = Settings { mode: Mode::Project, project_id: Some("p1".into()), address: Some("A".repeat(60)), alloc: vec![share("self")], ..Default::default() };
+        assert_eq!(s.supported_projects(), ["p1"]);
     }
 
     #[test]

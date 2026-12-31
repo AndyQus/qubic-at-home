@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS devices (
   last_ts      INTEGER NOT NULL DEFAULT 0, -- Schutz gegen wiederholte Anfragen
   created_at   INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS device_projects (  -- Projekte, für die ein Gerät rechnet, aus der letzten Meldung der App
+  device_id  TEXT NOT NULL REFERENCES devices(device_id),
+  project_id TEXT NOT NULL,
+  its        REAL NOT NULL,                -- Anteil dieses Projekts an der Leistung; Zeitpunkt: devices.rate_at
+  busy_at    INTEGER,                      -- letzte Meldung, dass für dieses Projekt gerechnet wird
+  PRIMARY KEY (device_id, project_id)
+);
 CREATE TABLE IF NOT EXISTS work (
   epoch      INTEGER NOT NULL,
   alias      TEXT NOT NULL,
@@ -78,6 +85,8 @@ function migrate(db) {
   if (!dev.includes('rate_its')) db.exec('ALTER TABLE devices ADD COLUMN rate_its REAL; ALTER TABLE devices ADD COLUMN rate_at INTEGER');
   // Letzte Meldung, dass das Gerät rechnet: „rechnet gerade“ soll zwischen zwei Arbeitsschüben des Pools nicht flackern
   if (!dev.includes('busy_at')) db.exec('ALTER TABLE devices ADD COLUMN busy_at INTEGER');
+  // 1: Die App meldet ihre Projekte selbst (device_projects gilt), 0: ältere App, es gilt project_id aus der Anmeldung
+  if (!dev.includes('reports_projects')) db.exec('ALTER TABLE devices ADD COLUMN reports_projects INTEGER NOT NULL DEFAULT 0');
   db.exec('UPDATE participants SET name = NULL WHERE name IS NOT NULL');
   db.exec('UPDATE participants SET city = NULL, lat = NULL, lon = NULL WHERE city IS NOT NULL OR lat IS NOT NULL OR lon IS NOT NULL');
 }

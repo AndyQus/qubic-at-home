@@ -97,11 +97,18 @@ const LIVE = 'COUNT(*) AS devices, SUM(last_ts >= ?) AS connected, SUM(COALESCE(
 const liveArgs = (activeMinutes) => [now() - activeMinutes * 60, now() - RATE_SECONDS, now() - RATE_SECONDS];
 const live = (r) => ({ devices: r.devices, connected: r.connected ?? 0, computing: r.its == null && r.connected > 0 ? null : r.computing ?? 0, its: round1(r.its) });
 
-// Unterstützer je Projekt: Geräte, die es als Hauptempfänger gewählt haben, und was sie gerade tun.
+// Unterstützer je Projekt: Geräte, die ihm Kerne oder die Grafikkarte geben, und was davon gerade für das Projekt läuft.
+// Ein Gerät kann bei mehreren Projekten zählen, die Leistung nur mit dem Anteil des jeweiligen Projekts. Apps bis 0.0.6
+// melden keine Projekte: Sie zählen beim Projekt aus der Anmeldung, mit ihrer gesamten Leistung.
 // Nur Anzahlen und Summen, keine Geräte.
 export function projectSupport(db, activeMinutes) {
-  const rows = db.prepare(`SELECT project_id AS id, ${LIVE} FROM devices
-      WHERE mode = 'project' AND project_id IS NOT NULL GROUP BY project_id`).all(...liveArgs(activeMinutes));
+  const rows = db.prepare(`SELECT id, ${LIVE} FROM (
+        SELECT dp.project_id AS id, d.last_ts, dp.busy_at, d.rate_at, dp.its AS rate_its
+          FROM device_projects dp JOIN devices d ON d.device_id = dp.device_id
+        UNION ALL
+        SELECT project_id, last_ts, busy_at, rate_at, rate_its FROM devices
+          WHERE mode = 'project' AND project_id IS NOT NULL AND reports_projects = 0
+      ) GROUP BY id`).all(...liveArgs(activeMinutes));
   return Object.fromEntries(rows.map((r) => [r.id, live(r)]));
 }
 

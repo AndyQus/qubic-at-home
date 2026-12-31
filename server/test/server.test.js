@@ -376,6 +376,54 @@ test('Unterstützer je Projekt: angemeldete Geräte und die, die gerade rechnen'
   assert.equal(res.projects.find((p) => p.id === 'andyqus').short, null);
 });
 
+test('Unterstützer je Projekt: die App meldet auch zusätzlich unterstützte Projekte, je mit ihrem Anteil', async () => {
+  const own = openDb(':memory:');
+  const srv = createServer(createApp({ db: own, cfg, pool: demoAdapter(), getProjects: getLoaded }));
+  await new Promise((r) => srv.listen(0, r));
+  const old = base;
+  base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const join = async (body) => {
+      const d = newDevice();
+      const r = await call('POST', '/v1/devices/register', { publicKey: d.x, ...body });
+      assert.equal(r.status, 200);
+      return Object.assign(d, { id: r.body.deviceId });
+    };
+    const rate = async (d, body) => (await call('PUT', '/v1/me/rate', body, d)).status;
+    const support = () => projectSupport(own, 15);
+    const none = { devices: 1, connected: 1, computing: 0, its: 0 };
+    // „Für mich und ein Projekt“: angemeldet als self, zählt trotzdem beim Projekt, nur mit dessen Anteil
+    const a = await join({ mode: 'self', address: ADDR_A });
+    assert.deepEqual(support(), {});
+    assert.equal(await rate(a, { its: 100, computing: true, projects: [{ id: 'andyqus', its: 40, computing: true }, { id: 'qubic-at-home', its: 0, computing: false }] }), 200);
+    assert.deepEqual(support(), { andyqus: { ...none, computing: 1, its: 40 }, 'qubic-at-home': none });
+    assert.equal(mapPoints(own, 15).reportedRate.its, 100, 'insgesamt zählt das Gerät einmal');
+    // Projekt abgewählt: zählt dort nicht mehr. Kurze Pause: rechnet bis 5 Minuten weiter
+    await rate(a, { its: 60, computing: true, projects: [{ id: 'andyqus', its: 0, computing: false }] });
+    assert.deepEqual(support(), { andyqus: { ...none, computing: 1 } });
+    // Als Projekt angemeldet, gibt einen Teil ab: nur der eigene Anteil, nicht doppelt
+    const b = await join({ mode: 'project', projectId: 'qubic-at-home' });
+    await rate(b, { its: 50 });
+    assert.deepEqual(support()['qubic-at-home'], { ...none, computing: 1, its: 50 }, 'ältere App: ganze Leistung');
+    await rate(b, { its: 50, computing: true, projects: [{ id: 'qubic-at-home', its: 30, computing: true }] });
+    assert.deepEqual(support()['qubic-at-home'], { ...none, computing: 1, its: 30 });
+    // Zurück zu einer älteren App: wieder das Projekt aus der Anmeldung
+    await rate(b, { its: 50 });
+    assert.deepEqual(support()['qubic-at-home'], { ...none, computing: 1, its: 50 });
+    // Ungültiges ändert nichts; unbekannte Projekte stören die Meldung nicht und erscheinen nicht auf der Webseite
+    const p = { id: 'andyqus', its: 1 };
+    for (const projects of ['x', null, [null], [{ its: 1 }], [{ id: '', its: 1 }], [{ id: 'x'.repeat(65), its: 1 }], [{ id: 'andyqus' }],
+      [{ ...p, its: -1 }], [{ ...p, computing: 'ja' }], [p, p], Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, its: 1 }))]) {
+      assert.equal(await rate(a, { its: 7, projects }), 400, JSON.stringify(projects));
+    }
+    assert.deepEqual(support().andyqus, { ...none, computing: 1 });
+    assert.equal(await rate(a, { its: 7, projects: [{ id: 'gibtsnicht', its: 7 }] }), 200);
+    const ov = (await call('GET', '/v1/projects/overview')).body.projects;
+    assert.deepEqual(ov.map((x) => x.id), ['qubic-at-home', 'andyqus']);
+    assert.equal(ov[1].supporters.devices, 0);
+  } finally { base = old; srv.close(); own.close(); }
+});
+
 test('Projektliste: Kürzel sind Pflicht, gültig, eindeutig und nicht reserviert', async () => {
   const { checkProjects } = await import('../scripts/setup.js');
   const dev = { id: 'entwickler', name: 'Dev', developer: true, address: 'B'.repeat(60) };
