@@ -24,8 +24,8 @@ export function loadConfig(env = process.env) {
     minerFile: env.MINER_FILE || '/config/miner.json',
     pendingProjectsFile: env.PENDING_PROJECTS_FILE || '/config/projects-pending.json',
     projectsPublicKey: publicKey(env),
-    // Link, unter dem die Community neue Projekte vorschlagen kann (z. B. GitHub-Repository). Leer = kein Link.
-    projectSubmitUrl: env.PROJECT_SUBMIT_URL || '',
+    // Link, unter dem die Community neue Projekte vorschlagen kann. Leer = öffentliches Repository, "off" = kein Link.
+    projectSubmitUrl: env.PROJECT_SUBMIT_URL === 'off' ? '' : env.PROJECT_SUBMIT_URL || 'https://github.com/AndyQus/qubic-at-home',
     pollSeconds: Number(env.POLL_SECONDS || 60),
     // Neue qli-Versionen direkt von GitHub an die Apps weitergeben (ohne `npm run miner:release`). "off" = nur signiert.
     minerAuto: env.MINER_AUTO !== 'off',

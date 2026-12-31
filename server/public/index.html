@@ -15,6 +15,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
   .card { background: #161D29; border: 1px solid #243044; border-radius: 12px; padding: 14px 16px; }
   .label { font-size: 13px; color: #9FB3C8; }
+  .intro { max-width: 80ch; line-height: 1.5; }
   .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
   /* Kennzahl mit ⓘ rechts oben wie in der App. Die Erklärung ist so breit wie die Kachel und hängt darunter,
      ragt also auch auf dem Handy nicht über den Rand. */
@@ -25,9 +26,19 @@
   .info:focus-visible { outline: 2px solid #3DDC97; outline-offset: 2px; }
   .info::after { content: attr(data-tip); display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: -1px; right: -1px; padding: 10px 12px; border-radius: 8px; background: #1F2A3D; border: 1px solid #4A6285; color: #E6EDF5; font: 400 13px/1.45 Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); pointer-events: none; }
   .info:hover::after, .info:focus::after { display: block; }
+  /* Handy: zwei Kacheln nebeneinander, die letzte über beide Spalten; die Erklärung nutzt immer die volle Breite */
+  @media (max-width: 600px) {
+    .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .tile:last-child { grid-column: 1 / -1; }
+    .tile:nth-child(odd):not(:last-child) .info::after { right: calc(-100% - 15px); }
+    .tile:nth-child(even) .info::after { left: calc(-100% - 15px); }
+  }
   table { width: 100%; border-collapse: collapse; background: #161D29; border-radius: 12px; overflow: hidden; }
   th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #243044; font-size: 14px; }
   th { color: #9FB3C8; font-weight: 500; }
+  #teams td { overflow-wrap: anywhere; } /* lange Teamnamen brechen um, statt die Seite zu verbreitern */
+  #teams td.num { white-space: nowrap; }
+  @media (max-width: 600px) { #panel-teams th, #panel-teams td { padding: 10px 6px; font-size: 13px; } #panel-teams th { font-size: 11px; } }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .get { margin-left: auto; background: #3DDC97; border: 1px solid #3DDC97; color: #0E131C; border-radius: 8px; padding: 8px 16px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
   .get:hover { background: #5BE6A9; }
@@ -136,7 +147,7 @@
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
   </div>
-  <p><span data-i18n="running"></span> <span id="version" class="muted"></span> <span id="demo"></span> <span id="miner" class="muted"></span></p>
+  <p class="intro"><span data-i18n="intro"></span> <span id="demo"></span></p>
   <div class="grid">
     <div class="card tile"><div class="label"><span data-i18n="epoch"></span><span class="info" data-i18n-tip="tip_epoch" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="epoch">–</div></div>
     <div class="card tile"><div class="label"><span data-i18n="connected"></span><span class="info" data-i18n-tip="tip_connected" tabindex="0" role="img" aria-label="">i</span></div><div class="value num" id="connected">–</div></div>
@@ -152,7 +163,7 @@
   </div>
   <section role="tabpanel" id="panel-teams" aria-labelledby="tab-teams" hidden>
   <p id="teams-intro"></p>
-  <table><thead><tr><th class="num" id="rank-head" data-i18n="rank"></th><th data-i18n="team"></th><th class="num" data-i18n="members"></th><th class="num" data-i18n="rate"></th><th class="num" data-i18n="solutions_epoch"></th></tr></thead><tbody id="teams"></tbody></table>
+  <table><thead><tr><th class="num" id="rank-head" data-i18n="rank"></th><th data-i18n="team"></th><th class="num" data-i18n="members"></th><th class="num" data-i18n="rate"></th><th class="num" id="solutions-head" data-i18n="solutions_epoch"></th></tr></thead><tbody id="teams"></tbody></table>
   <p class="muted" id="teams-waiting" data-i18n="waiting" style="margin:8px 0 0" hidden></p>
   <p class="muted" data-i18n="rate_note" style="margin:8px 0 0"></p>
   </section>
@@ -175,12 +186,14 @@
   </section>
   <section role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" hidden></section>
   <footer class="disclaimer"><strong data-i18n="disc_label"></strong> <span data-i18n="disc_text"></span></footer>
+  <p class="muted"><span data-i18n="running"></span> <span id="version"></span> <span id="miner"></span></p>
 </main>
 <script src="/worldmap.js"></script>
 <script src="/guide.js"></script>
 <script>
 const TEXT = {
-  de: { title: 'Qubic@home – Server', running: 'Server läuft.', version: 'Version', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
+  de: { title: 'Qubic@home – Server', intro: 'Mit der App Qubic@home rechnet dein Computer für das Qubic-Netzwerk, wenn du ihn nicht brauchst. Die Belohnung bekommst du selbst oder ein Projekt deiner Wahl. Hier siehst du live, was alle zusammen leisten.',
+        running: 'Server läuft.', version: 'Version', epoch: 'Epoche', get_app: 'App herunterladen', total_rate: 'Gesamtleistung', rate: 'Leistung',
         registered: 'Angemeldete Geräte', connected: 'Gerade verbunden', computing: 'Rechnen gerade', rank: 'Platz', team: 'Team',
         tip_epoch: 'Das Qubic-Netzwerk zählt die Zeit in Epochen. Eine Epoche dauert eine Woche, von Mittwoch 12:00 UTC bis zum nächsten Mittwoch. qubic.li rechnet die Belohnungen je Epoche ab.',
         tip_computing: 'Geräte, die in den letzten 5 Minuten wirklich gerechnet haben. Pausierte oder wartende Geräte zählen nicht mit. „–“: Es sind nur ältere Apps verbunden, die das nicht melden (vor 0.0.5).',
@@ -209,7 +222,8 @@ const TEXT = {
         anonymous_map: 'Anonymous (symbolisch)',
         miner: 'qli-Client', miner_new: 'neue Version bei qli', miner_mandatory: 'Pflicht-Update', miner_pending: 'noch nicht freigegeben',
         disc_label: 'Haftungsausschluss:', disc_text: 'Qubic@home ist eine Beta-Version und ein unabhängiges Community-Projekt, kein offizielles Produkt von Qubic oder qubic.li. Netzwerkdaten stammen von rpc.qubic.org, Kurse und die aktuelle Aufgabe des Netzwerks von report.qubic.tools, die Umrechnung in Euro von der Europäischen Zentralbank, neue Miner-Versionen von GitHub, die Ländergrenzen der Karte von Natural Earth. Keine Gewähr für Vollständigkeit, Richtigkeit oder Verfügbarkeit der Daten. Keine Finanz- oder Steuerberatung.' },
-  en: { title: 'Qubic@home – Server', running: 'Server is running.', version: 'Version', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
+  en: { title: 'Qubic@home – Server', intro: 'With the Qubic@home app, your computer works for the Qubic network whenever you do not need it. The reward goes to you or to a project of your choice. Here you can see live what everyone achieves together.',
+        running: 'Server is running.', version: 'Version', epoch: 'Epoch', get_app: 'Download the app', total_rate: 'Total performance', rate: 'Performance',
         registered: 'Registered devices', connected: 'Connected now', computing: 'Computing now', rank: 'Rank', team: 'Team',
         tip_epoch: 'The Qubic network counts time in epochs. An epoch lasts one week, from Wednesday 12:00 UTC to the next Wednesday. qubic.li settles rewards per epoch.',
         tip_computing: 'Devices that were really computing in the last 5 minutes. Paused or waiting devices are not counted. "–": only older apps are connected, which do not report this (before 0.0.5).',
@@ -333,10 +347,11 @@ function render() {
   const teamRows = list.map((r, i) => ({ ...r, rank: r.solutions > 0 ? i + 1 : null }));
   if (tm.anonymous?.members > 0) teamRows.push(tm.anonymous);
   $('rank-head').hidden = !ranked;
+  $('solutions-head').hidden = !ranked; // ohne Zahlen vom Pool stünde in der Spalte überall „–“
   $('teams-waiting').hidden = tm.waiting !== true;
   $('teams').innerHTML = teamRows.length
-    ? teamRows.map((r) => `<tr>${ranked ? `<td class="num">${fmtNum(r.rank)}</td>` : ''}<td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtRate(r.its)}</td><td class="num">${ranked ? fmtNum(r.solutions) : '–'}</td></tr>`).join('')
-    : `<tr><td colspan="5">${esc(t('no_teams'))}</td></tr>`;
+    ? teamRows.map((r) => `<tr>${ranked ? `<td class="num">${fmtNum(r.rank)}</td>` : ''}<td>${esc(r.name)}</td><td class="num">${fmtNum(r.members)}</td><td class="num">${fmtRate(r.its)}</td>${ranked ? `<td class="num">${fmtNum(r.solutions)}</td>` : ''}</tr>`).join('')
+    : `<tr><td colspan="${ranked ? 5 : 3}">${esc(t('no_teams'))}</td></tr>`;
   renderProjects(ov);
   // feste Texte aus TEXT, keine Daten
   $('legend').innerHTML = t('legend');

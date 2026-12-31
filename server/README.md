@@ -149,4 +149,4 @@ npm test
 3. After merging, run `npm run projects:sign` (signs only the project list; `npm run setup` also signs the miner directory). Only this step signs the list with the private key; a pull request alone cannot put an address into the app.
 4. Copy the `config/` folder to the server. The server reloads the list every minute.
 
-To link to suggestions from the web page, set `PROJECT_SUBMIT_URL` in `.env` (e.g. the address of the public repository).
+Under *Suggest a project* the web page links to the public repository. Set `PROJECT_SUBMIT_URL` in `.env` for a different address, or `off` to hide the link.

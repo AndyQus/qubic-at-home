@@ -149,5 +149,5 @@ npm test
 3. Nach dem Merge `npm run projects:sign` ausführen (signiert nur die Projektliste; `npm run setup` signiert zusätzlich das Miner-Verzeichnis). Erst dieser Schritt signiert die Liste mit dem privaten Schlüssel; ein Pull Request allein kann also keine Adresse in die App bringen.
 4. Den Ordner `config/` auf den Server kopieren. Der Server lädt die Liste jede Minute neu.
 
-Damit die Webseite auf die Vorschläge verlinkt, `PROJECT_SUBMIT_URL` in `.env` setzen (z. B. die Adresse des öffentlichen Repositorys).
+Bei *Projekt vorschlagen* verlinkt die Webseite auf das öffentliche Repository. Eine andere Adresse steht in `PROJECT_SUBMIT_URL` (`.env`), `off` blendet den Link aus.
 
