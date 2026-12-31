@@ -1,6 +1,6 @@
 [package]
 name = "qubic-at-home"
-version = "0.0.6"
+version = "0.0.7"
 description = "Qubic@home – rechne mit an einer offenen KI"
 authors = ["andyqus"]
 edition = "2021"

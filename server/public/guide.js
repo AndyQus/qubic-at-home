@@ -150,7 +150,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         </ol>`)
       + S('home', row(`
         <p>Die Startseite zeigt, was dein PC gerade tut:</p><ul class="g-list">
-          <li><b>Rechnet gerade</b> und die Zahl der Kerne. Mit <b>CPU pausieren</b> hältst du kurz an.</li>
+          <li><b>Rechnet gerade</b>, die Zahl der Kerne und <b>Heute gerechnet</b>, also wie lange dein PC heute schon gearbeitet hat. Mit <b>CPU pausieren</b> hältst du kurz an.</li>
           <li><b>Leistung</b> in it/s. Nach dem Start dauert es bei den Kernen meist 20 bis 25 Minuten bis zum ersten Messwert, gerechnet wird schon vorher.</li>
           <li><b>Kerne</b> mit dem Stromverbrauch von Prozessor und Nvidia-Grafikkarte in <b>Watt</b>, falls dein PC ihn meldet. An der Steckdose ist es mehr.</li>
           <li><b>Deine Lösungen</b> in dieser Epoche. Eine Epoche dauert eine Woche und beginnt mittwochs um 12:00 Uhr UTC neu.</li>
@@ -278,7 +278,7 @@ sudo apt install ./Qubic*_amd64.deb</pre>
         </ol>`)
       + S('home', row(`
         <p>The home page shows what your PC is doing:</p><ul class="g-list">
-          <li><b>Computing</b> and the number of cores. <b>Pause CPU</b> stops it for a while.</li>
+          <li><b>Computing</b>, the number of cores and <b>Computed today</b>, i.e. how long your PC has already worked today. <b>Pause CPU</b> stops it for a while.</li>
           <li><b>Performance</b> in it/s. After a start the first reading for the cores usually takes 20 to 25 minutes; your PC is already computing before that.</li>
           <li><b>Cores</b> with the power draw of the processor and an Nvidia graphics card in <b>watts</b>, if your PC reports it. The wall socket shows more.</li>
           <li><b>Your solutions</b> in this epoch. An epoch lasts one week and restarts every Wednesday at 12:00 UTC.</li>

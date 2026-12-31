@@ -6,6 +6,8 @@ Alle Teile (App, Dienst, Server, Begleit-App) tragen eine gemeinsame Versionsnum
 
 ## [Unreleased]
 
+## [0.0.7] – 2026-12-31
+
 - **Weltkarte der App zeigt alle Angemeldeten:** wie die Server-Webseite, sofort und unabhängig von bestätigten Lösungen (Länder nur mit Zustimmung, „Anonymous“ symbolisch bei den Malediven). Bisher blieb sie leer, solange qubic.li keine bestätigten Lösungen je Gerät liefert. Darüber stehen dieselben Kennzahlen wie oben auf der Server-Webseite, in gleicher Reihenfolge: *Epoche*, *Gerade verbunden*, *Rechnen gerade*, *Gesamtleistung*, *Angemeldete Geräte*.
 - **Erklärungen hinter ⓘ werden nicht mehr abgeschnitten:** In der App verschwand ihr Text an vielen Stellen links hinter der Navigation. Er bleibt jetzt auf allen Seiten vollständig sichtbar.
 - **Mehr Platz für den Inhalt:** Die Navigation der App ist schmaler, und die Weltkarte nutzt in schmalen Fenstern die volle Breite.

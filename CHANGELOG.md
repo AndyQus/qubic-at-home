@@ -6,6 +6,8 @@ All parts (desktop app, agent, server, companion app) share a single version num
 
 ## [Unreleased]
 
+## [0.0.7] – 2026-12-31
+
 - **The world map of the app shows everyone registered:** like the server web page, right away and regardless of confirmed solutions (countries only with consent, "Anonymous" symbolically at the Maldives). Until now it stayed empty while qubic.li does not provide confirmed solutions per device. Above it are the same key figures as at the top of the server web page, in the same order: *Epoch*, *Connected now*, *Computing now*, *Total performance*, *Registered devices*.
 - **Explanations behind ⓘ are no longer cut off:** in many places of the app their text disappeared behind the navigation on the left. It now stays fully visible on all pages.
 - **More room for the content:** the navigation of the app is narrower, and the world map uses the full width in narrow windows.

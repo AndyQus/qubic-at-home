@@ -12,7 +12,7 @@ Give your computer's spare time to Aigarth, the open AI that Qubic miners train.
 
 The screenshots come from the browser preview with sample data; the Qubic address shown is made up.
 
-> Status: version 0.0.6, early development. Interfaces may still change before 1.0.0. See [CHANGELOG.md](CHANGELOG.md) for changes.
+> Status: version 0.0.7, early development. Interfaces may still change before 1.0.0. See [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ## What is it?
 
